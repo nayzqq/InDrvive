@@ -1,0 +1,14 @@
+# ключи API — не коммитить
+YANDEX_TILES_KEY.key
+MAPTILER_KEY.key
+
+# кэш и генерируемые данные
+tilecache/
+schedule.json
+ne_rail.geojson
+__pycache__/
+*.pyc
+
+# системное
+.DS_Store
+Thumbs.db

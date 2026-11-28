@@ -1,0 +1,1225 @@
+/* ============================================================================
+   «В Пути» — виджет «Схема вагона» (выбор места).
+   Все селекторы с префиксом .sm-. Палитра — CSS-переменные на .sm-overlay.
+   ========================================================================== */
+
+.sm-overlay {
+  --sm-bg: #e9edf2;
+  --sm-card: #ffffff;
+  --sm-ink: #16181d;
+  --sm-muted: #697283;
+  --sm-muted-2: #8a93a3;
+  --sm-line: #e6eaf2;
+  --sm-line-2: #d9dee8;
+  --sm-soft: #f4f6fa;
+  --sm-soft-2: #edf1f7;
+
+  --sm-blue: #81bfff;
+  --sm-blue-line: #6ba1ee;
+  --sm-blue-hover: #a7d4ff;
+  --sm-busy: #e3e5e8;
+  --sm-busy-line: #d4d8df;
+
+  --sm-dark: #16181d;
+  --sm-gold: #ffc300;
+  --sm-gold-line: #f1d081;
+  --sm-gold-bg: #fff7da;
+  --sm-gold-bg-2: #ffefc0;
+  --sm-gold-ink: #6b5312;
+
+  --sm-radius: 18px;
+
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: auto;
+  background: var(--sm-bg);
+  color: var(--sm-ink);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  animation: sm-overlay-in 0.18s ease-out both;
+}
+
+.sm-overlay * {
+  box-sizing: border-box;
+}
+.sm-overlay h2,
+.sm-overlay h3,
+.sm-overlay p {
+  margin: 0;
+}
+.sm-overlay :where(button) {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  padding: 0;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.sm-overlay svg text {
+  font-family: inherit;
+}
+
+/* ---------------------------------------------------------------- карточка */
+
+@keyframes sm-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sm-card-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.995); }
+  to { opacity: 1; transform: none; }
+}
+
+.sm-card {
+  position: relative;
+  width: 100%;
+  max-width: 1320px;
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  background: var(--sm-card);
+  border-radius: var(--sm-radius);
+  box-shadow: 0 34px 90px rgba(16, 24, 40, 0.26), 0 3px 10px rgba(16, 24, 40, 0.07);
+  overflow: hidden;
+  animation: sm-card-in 0.24s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+/* ------------------------------------------------------------------ шапка */
+
+.sm-head {
+  flex: none;
+  padding: 20px 26px 0;
+}
+
+.sm-head-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sm-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  height: 40px;
+  padding: 0 15px 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--sm-line);
+  background: var(--sm-soft);
+  color: var(--sm-ink);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.sm-back:hover {
+  background: var(--sm-soft-2);
+  border-color: #dce2ec;
+}
+.sm-back-arrow {
+  font-size: 15px;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+.sm-back:hover .sm-back-arrow {
+  transform: translateX(-2px);
+}
+
+.sm-trainline {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--sm-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sm-trainline b {
+  color: var(--sm-ink);
+  font-weight: 700;
+}
+.sm-sep {
+  margin: 0 7px;
+  color: #b9c0cd;
+}
+.sm-train-arrow {
+  color: #a7b0bf;
+}
+
+.sm-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+}
+
+.sm-round {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: #eef1f6;
+  color: var(--sm-ink);
+  transition: background 0.15s, transform 0.12s, box-shadow 0.15s;
+}
+.sm-round svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+.sm-round:hover {
+  background: #e3e8f0;
+}
+.sm-round:active {
+  transform: scale(0.94);
+}
+.sm-round-close {
+  width: 40px;
+  height: 40px;
+  margin-left: -2px;
+  background: transparent;
+  color: var(--sm-muted-2);
+}
+.sm-round-close svg {
+  width: 18px;
+  height: 18px;
+}
+.sm-round-close:hover {
+  background: var(--sm-soft-2);
+  color: var(--sm-ink);
+}
+
+.sm-head-main {
+  margin-top: 14px;
+  padding-bottom: 16px;
+}
+
+.sm-title-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex-wrap: wrap;
+}
+
+.sm-title {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.7px;
+  line-height: 1.08;
+  color: var(--sm-ink);
+}
+
+.sm-type {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #f1f4f9;
+  color: #586173;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  align-self: center;
+}
+
+.sm-sub {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--sm-muted);
+}
+
+/* -------------------------------------------------- переключатель вагонов */
+
+.sm-carbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 16px;
+  padding: 0 26px 16px;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.sm-cars {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sm-cartabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px;
+}
+.sm-cartabs::-webkit-scrollbar {
+  display: none;
+}
+
+.sm-cartab {
+  flex: none;
+  min-width: 44px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--sm-line);
+  background: #f7f9fc;
+  color: #6b7383;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.sm-cartab:hover:not(.is-active) {
+  border-color: #cbd3df;
+  color: var(--sm-ink);
+}
+.sm-cartab.is-active {
+  border-color: transparent;
+  background: var(--sm-dark);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(22, 24, 29, 0.2);
+}
+
+.sm-carrow {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--sm-line);
+  background: #fff;
+  color: #57606f;
+  font-size: 16px;
+  line-height: 1;
+  padding-bottom: 2px;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.sm-carrow:hover:not(:disabled) {
+  background: var(--sm-soft);
+  border-color: #dce2ec;
+  color: var(--sm-ink);
+}
+.sm-carrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.sm-carmeta {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--sm-muted);
+  white-space: nowrap;
+}
+.sm-carmeta b {
+  color: var(--sm-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.sm-carmeta-type {
+  color: var(--sm-ink);
+  font-weight: 600;
+}
+.sm-carmeta-dot {
+  color: #c3cad6;
+}
+
+/* -------------------------------------------------------------------- тело */
+
+.sm-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 24px;
+  padding: 18px 26px 22px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #c9d1de transparent;
+}
+.sm-body::-webkit-scrollbar {
+  width: 9px;
+}
+.sm-body::-webkit-scrollbar-thumb {
+  background: #cbd3e0;
+  border-radius: 8px;
+  border: 2px solid #fff;
+}
+.sm-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sm-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ------------------------------------------------------------ схема вагона */
+
+.sm-scheme-box {
+  position: relative;
+  padding: 14px 16px 10px;
+  border-radius: 16px;
+  border: 1px solid #e9eef6;
+  background: #f5f8fc;
+}
+
+.sm-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #bfc9d8 transparent;
+}
+.sm-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+.sm-scroll::-webkit-scrollbar-thumb {
+  background: #c3ccda;
+  border-radius: 8px;
+}
+.sm-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sm-scheme {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  overflow: visible;
+}
+
+.sm-scrollhint {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 9px 2px;
+  font-size: 11.5px;
+  color: var(--sm-muted-2);
+}
+.sm-scrollhint-ico {
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* --- svg: корпус, стены, окна, столики --- */
+
+.sm-car-body {
+  fill: #ffffff;
+  stroke: #a9aeba;
+  stroke-width: 2.5;
+}
+.sm-win {
+  fill: #b9d8f8;
+}
+.sm-wall {
+  fill: none;
+  stroke: #a9aeba;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.sm-wall-thin {
+  fill: none;
+  stroke: #a9aeba;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.sm-wall-soft {
+  fill: none;
+  stroke: #c7cdd8;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.sm-table-bg {
+  fill: #cbd0d9;
+}
+.sm-tambour-text {
+  fill: #868d98;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+.sm-coupe-label {
+  fill: #8b93a0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+/* --- svg: места --- */
+
+.sm-seat {
+  cursor: pointer;
+}
+.sm-seat .sm-seat-bg {
+  fill: var(--sm-blue);
+  stroke: var(--sm-blue-line);
+  stroke-width: 1.6;
+  filter: drop-shadow(0 1.6px 1.6px rgba(20, 38, 70, 0.18));
+  transition: fill 0.12s ease, stroke 0.12s ease;
+}
+.sm-seat .sm-seat-n {
+  fill: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.sm-seat.is-free:hover .sm-seat-bg {
+  fill: var(--sm-blue-hover);
+  stroke: #3e86e6;
+}
+.sm-seat.is-busy {
+  cursor: default;
+}
+.sm-seat.is-busy .sm-seat-bg {
+  fill: var(--sm-busy);
+  stroke: var(--sm-busy-line);
+  filter: drop-shadow(0 1.2px 1.2px rgba(20, 38, 70, 0.1));
+}
+.sm-seat.is-sel .sm-seat-bg {
+  fill: var(--sm-dark);
+  stroke: var(--sm-gold);
+  stroke-width: 2.4;
+  filter: drop-shadow(0 3px 6px rgba(22, 24, 29, 0.35));
+}
+.sm-seat.is-sel .sm-seat-n {
+  font-weight: 800;
+}
+.sm-seat:focus {
+  outline: none;
+}
+.sm-seat:focus-visible .sm-seat-bg {
+  stroke: var(--sm-gold);
+  stroke-width: 2.6;
+}
+.sm-seat-spark {
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- легенда */
+
+.sm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px 18px;
+  margin-top: 13px;
+  padding: 0 2px;
+  font-size: 12px;
+  color: var(--sm-muted);
+}
+.sm-leg {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.sm-swatch {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border-radius: 5px;
+}
+.sm-sw-free {
+  background: var(--sm-blue);
+  border: 1.5px solid var(--sm-blue-line);
+}
+.sm-sw-busy {
+  background: var(--sm-busy);
+  border: 1.5px solid var(--sm-busy-line);
+}
+.sm-sw-sel {
+  background: var(--sm-dark);
+  border: 2px solid var(--sm-gold);
+}
+.sm-leg-star {
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* ------------------------------------------------------------ список мест */
+
+.sm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sm-list-group {
+  padding: 14px 16px 16px;
+  border-radius: 16px;
+  border: 1px solid #e9eef6;
+  background: #f8fafd;
+}
+
+.sm-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.sm-list-head h3 {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  color: var(--sm-ink);
+}
+.sm-list-head span {
+  font-size: 11.5px;
+  color: var(--sm-muted);
+  white-space: nowrap;
+}
+.sm-list-head b {
+  color: var(--sm-ink);
+  font-weight: 700;
+}
+
+.sm-list-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+  gap: 8px;
+}
+
+.sm-chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 8px 4px 7px;
+  border-radius: 11px;
+  border: 1.5px solid transparent;
+  background: #fff;
+  color: var(--sm-ink);
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s, background 0.12s;
+}
+.sm-chip-n {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.sm-chip-p {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--sm-muted-2);
+  white-space: nowrap;
+}
+.sm-chip.is-free {
+  border-color: #dce8f7;
+  background: #f7fbff;
+}
+.sm-chip.is-free:hover {
+  border-color: var(--sm-blue-line);
+  background: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 12px rgba(43, 96, 180, 0.14);
+}
+.sm-chip.is-busy {
+  border-color: #e4e8ee;
+  background: #f0f2f5;
+  color: #a8b0bd;
+  cursor: default;
+  box-shadow: none;
+}
+.sm-chip.is-busy .sm-chip-p {
+  color: #b7bec9;
+}
+.sm-chip.is-sel {
+  border-color: var(--sm-gold);
+  background: var(--sm-dark);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(22, 24, 29, 0.25);
+}
+.sm-chip.is-sel .sm-chip-p {
+  color: #f4d778;
+}
+.sm-chip-star {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: 9px;
+  line-height: 1;
+}
+
+/* --------------------------------------------------------- правая панель */
+
+.sm-side {
+  width: 320px;
+  flex: none;
+  min-width: 0;
+  padding-left: 24px;
+  border-left: 1px solid #edf0f5;
+}
+
+.sm-pick,
+.sm-sel {
+  padding-top: 4px;
+}
+
+.sm-eyebrow {
+  margin-bottom: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--sm-muted-2);
+}
+
+.sm-side-title {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  line-height: 1.2;
+  color: var(--sm-ink);
+}
+.sm-sel-num {
+  font-size: 26px;
+  letter-spacing: -0.6px;
+}
+
+.sm-side-text {
+  margin-top: 7px;
+  font-size: 12.8px;
+  line-height: 1.55;
+  color: var(--sm-muted);
+}
+
+.sm-prices {
+  margin-top: 16px;
+  border: 1px solid var(--sm-line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fbfcfe;
+}
+.sm-price-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 13px;
+  font-size: 12.5px;
+  color: #4b5464;
+}
+.sm-price-row + .sm-price-row {
+  border-top: 1px solid #eef1f6;
+}
+.sm-price-row-name {
+  flex: 1;
+  min-width: 0;
+}
+.sm-price-row b {
+  font-weight: 700;
+  color: var(--sm-ink);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sm-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 3px;
+}
+.sm-sw-lower {
+  background: #4d9bff;
+}
+.sm-sw-upper {
+  background: #a7d4ff;
+}
+.sm-sw-side-lower {
+  background: #7fb6e8;
+}
+.sm-sw-side-upper {
+  background: #c0d9ef;
+}
+
+.sm-eggcount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--sm-muted);
+}
+.sm-eggcount-star {
+  font-size: 14px;
+  line-height: 1;
+}
+.sm-eggcount b {
+  color: var(--sm-ink);
+  font-weight: 700;
+}
+
+.sm-sel-meta {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--sm-muted);
+}
+
+.sm-price-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 16px;
+}
+.sm-price {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  color: var(--sm-ink);
+  font-variant-numeric: tabular-nums;
+}
+.sm-price-note {
+  font-size: 11.5px;
+  color: var(--sm-muted-2);
+}
+
+.sm-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid #e9eef6;
+  background: #f5f8fd;
+  font-size: 12.5px;
+  color: var(--sm-muted);
+}
+.sm-total b {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--sm-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sm-eggcard {
+  display: flex;
+  gap: 11px;
+  margin-top: 14px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--sm-gold-line);
+  background: linear-gradient(135deg, #fff9e1 0%, var(--sm-gold-bg-2) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.sm-egg-ico {
+  flex: none;
+  font-size: 22px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 3px rgba(160, 120, 0, 0.18));
+}
+.sm-egg-body {
+  min-width: 0;
+}
+.sm-egg-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.1px;
+  color: #5e4a0f;
+}
+.sm-egg-text {
+  margin-top: 3px;
+  font-size: 12.2px;
+  line-height: 1.45;
+  color: #7a6420;
+}
+
+.sm-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 13px 14px;
+  border: 0;
+  background: transparent;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  transition: transform 0.15s, box-shadow 0.15s, background 0.15s, border-color 0.15s;
+}
+.sm-btn-dark {
+  margin-top: 16px;
+  background: var(--sm-dark);
+  color: #fff;
+  box-shadow: 0 10px 22px rgba(22, 24, 29, 0.2);
+}
+.sm-btn-dark:hover {
+  background: #23262e;
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px rgba(22, 24, 29, 0.26);
+}
+.sm-btn-dark:active {
+  transform: translateY(0);
+  box-shadow: 0 6px 14px rgba(22, 24, 29, 0.22);
+}
+.sm-btn-ghost {
+  margin-top: 8px;
+  background: #f5f7fb;
+  border: 1px solid var(--sm-line);
+  color: var(--sm-ink);
+}
+.sm-btn-ghost:hover {
+  background: var(--sm-soft-2);
+  border-color: #dce2ec;
+}
+
+.sm-empty {
+  padding: 40px 24px;
+  border-radius: 16px;
+  border: 1px solid #e9eef6;
+  background: #f8fafd;
+  text-align: center;
+  font-size: 13px;
+  color: var(--sm-muted);
+}
+
+/* ------------------------------------------------------------- фокус и a11y */
+
+.sm-overlay :focus {
+  outline: none;
+}
+.sm-overlay button:focus-visible {
+  outline: 3px solid rgba(255, 195, 0, 0.8);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- разворот */
+
+.sm-overlay.sm-expanded {
+  padding: 0;
+}
+.sm-overlay.sm-expanded .sm-card {
+  max-width: none;
+  width: 100%;
+  height: 100%;
+  max-height: 100vh;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ------------------------------------------------------------------ планшет */
+
+@media (max-width: 1120px) {
+  .sm-overlay {
+    padding: 16px;
+  }
+  .sm-card {
+    max-height: calc(100vh - 32px);
+  }
+  .sm-head {
+    padding: 18px 20px 0;
+  }
+  .sm-carbar {
+    padding: 0 20px 14px;
+  }
+  .sm-body {
+    display: block;
+    padding: 16px 20px 20px;
+  }
+  .sm-side {
+    width: auto;
+    margin-top: 18px;
+    padding: 16px 0 0;
+    border-left: none;
+    border-top: 1px solid #edf0f5;
+  }
+  .sm-prices,
+  .sm-eggcard {
+    max-width: 520px;
+  }
+  .sm-btn {
+    max-width: 360px;
+  }
+  .sm-scheme {
+    min-width: 760px;
+  }
+  .sm-scrollhint {
+    display: flex;
+  }
+}
+
+/* ------------------------------------------------------------------ мобилка */
+
+@media (max-width: 720px) {
+  .sm-overlay {
+    padding: 0;
+  }
+  .sm-card {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .sm-head {
+    padding: 12px 16px 0;
+  }
+  .sm-head-top {
+    gap: 8px;
+  }
+  .sm-back {
+    height: 36px;
+    padding: 0 12px 0 10px;
+    border-radius: 11px;
+    font-size: 12.5px;
+  }
+  .sm-round {
+    width: 42px;
+    height: 42px;
+  }
+  .sm-round svg {
+    width: 20px;
+    height: 20px;
+  }
+  .sm-round-close {
+    width: 34px;
+    height: 34px;
+  }
+  .sm-round-close svg {
+    width: 16px;
+    height: 16px;
+  }
+  .sm-head-main {
+    margin-top: 12px;
+    padding-bottom: 12px;
+  }
+  .sm-title {
+    font-size: 25px;
+    letter-spacing: -0.6px;
+  }
+  .sm-type {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+  .sm-sub {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+  .sm-trainline {
+    font-size: 11.5px;
+  }
+  .sm-carbar {
+    gap: 10px;
+    padding: 0 16px 12px;
+  }
+  .sm-carrow {
+    width: 28px;
+    height: 28px;
+  }
+  .sm-cartab {
+    min-width: 40px;
+    height: 32px;
+    font-size: 12.5px;
+  }
+  .sm-carmeta {
+    width: 100%;
+    margin-left: 0;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .sm-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 12px 16px 0;
+  }
+  .sm-main {
+    flex: none;
+  }
+  .sm-scheme-box {
+    padding: 10px 10px 6px;
+    border-radius: 14px;
+  }
+  .sm-scrollhint {
+    display: flex;
+  }
+  .sm-scheme {
+    min-width: 900px;
+  }
+  .sm-legend {
+    gap: 8px 14px;
+    margin-top: 11px;
+    font-size: 11.5px;
+  }
+  .sm-swatch {
+    width: 13px;
+    height: 13px;
+    border-radius: 4px;
+  }
+  .sm-side {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    width: auto;
+    max-height: 44vh;
+    margin: 14px -16px 0;
+    margin-top: auto;
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    background: #fff;
+    border-top: 1px solid var(--sm-line);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -12px 28px rgba(16, 24, 40, 0.1);
+  }
+  .sm-pick,
+  .sm-sel {
+    padding-top: 0;
+  }
+  .sm-eyebrow {
+    margin-bottom: 4px;
+    font-size: 9.5px;
+    letter-spacing: 0.9px;
+  }
+  .sm-side-title {
+    font-size: 17px;
+  }
+  .sm-sel-num {
+    font-size: 21px;
+  }
+  .sm-side-text {
+    margin-top: 4px;
+    font-size: 12.2px;
+    line-height: 1.45;
+  }
+  .sm-prices {
+    margin-top: 10px;
+    max-width: none;
+  }
+  .sm-price-row {
+    padding: 7px 11px;
+    font-size: 11.8px;
+  }
+  .sm-sel-meta {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  .sm-price-line {
+    margin-top: 8px;
+  }
+  .sm-price {
+    font-size: 20px;
+  }
+  .sm-price-note {
+    font-size: 10.5px;
+  }
+  .sm-total {
+    margin-top: 8px;
+    padding: 8px 11px;
+    font-size: 11.5px;
+  }
+  .sm-total b {
+    font-size: 13.5px;
+  }
+  .sm-eggcard {
+    margin-top: 8px;
+    padding: 9px 11px;
+    gap: 9px;
+    border-radius: 12px;
+    max-width: none;
+  }
+  .sm-egg-ico {
+    font-size: 18px;
+  }
+  .sm-egg-title {
+    font-size: 12px;
+  }
+  .sm-egg-text {
+    margin-top: 2px;
+    font-size: 11.2px;
+    line-height: 1.4;
+  }
+  .sm-eggcount {
+    margin-top: 8px;
+    font-size: 11px;
+  }
+  .sm-btn {
+    margin-top: 10px;
+    max-width: none;
+    padding: 11px;
+    font-size: 12.5px;
+  }
+  .sm-btn-ghost {
+    margin-top: 6px;
+    padding: 10px;
+  }
+  .sm-list {
+    gap: 12px;
+  }
+  .sm-list-group {
+    padding: 12px 12px 13px;
+    border-radius: 14px;
+  }
+  .sm-list-grid {
+    grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+    gap: 7px;
+  }
+  .sm-chip {
+    padding: 7px 3px 6px;
+  }
+  .sm-scheme-box + .sm-legend {
+    margin-bottom: 14px;
+  }
+}
+
+@media (max-width: 380px) {
+  .sm-title {
+    font-size: 23px;
+  }
+  .sm-round {
+    width: 38px;
+    height: 38px;
+  }
+  .sm-round svg {
+    width: 18px;
+    height: 18px;
+  }
+  .sm-scheme {
+    min-width: 840px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-overlay,
+  .sm-card {
+    animation: none;
+  }
+  .sm-overlay * {
+    transition: none !important;
+  }
+}

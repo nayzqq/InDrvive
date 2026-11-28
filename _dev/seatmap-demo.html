@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>В Пути — схема вагона (демо виджета)</title>
+<meta name="description" content="Демо самостоятельного виджета «Схема вагона»: плацкарт и купе, выбор места, пасхалки, адаптив." />
+<link rel="stylesheet" href="../shared/seatmap.css" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #eef1f6;
+    color: #16181d;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  .demo { max-width: 1000px; margin: 0 auto; padding: 28px 20px 64px; }
+  .demo-head { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+  .demo-logo {
+    width: 42px; height: 42px; flex: none; border-radius: 13px;
+    background: linear-gradient(135deg, #ffd23f, #ff9d00);
+    color: #181008; font-weight: 800; font-size: 20px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 20px rgba(255, 157, 0, 0.32);
+  }
+  .demo-brand { font-size: 17px; font-weight: 800; letter-spacing: -0.2px; }
+  .demo-tag { font-size: 11.5px; color: #697283; }
+  .demo-card {
+    background: #fff; border-radius: 18px; padding: 30px 32px;
+    box-shadow: 0 18px 50px rgba(15, 23, 42, 0.1);
+  }
+  .demo-card h1 { margin: 0 0 10px; font-size: 27px; font-weight: 800; letter-spacing: -0.6px; }
+  .demo-lead { margin: 0 0 22px; max-width: 680px; color: #5b6474; font-size: 14.5px; line-height: 1.55; }
+  .demo-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+  .demo-btn {
+    font: inherit; font-size: 13.5px; font-weight: 600; padding: 11px 17px;
+    border-radius: 11px; border: 1px solid #e6eaf2; background: #f7f9fc; color: #16181d;
+    cursor: pointer; transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s, background 0.15s;
+  }
+  .demo-btn:hover { border-color: #cbd3df; background: #fff; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08); }
+  .demo-btn-primary { background: #16181d; border-color: #16181d; color: #fff; }
+  .demo-btn-primary:hover { background: #23262e; border-color: #23262e; box-shadow: 0 8px 20px rgba(22, 24, 29, 0.25); }
+  .demo-facts {
+    margin: 0 0 22px; padding: 0; list-style: none;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 8px 22px; font-size: 13px; color: #5b6474;
+  }
+  .demo-facts li { position: relative; padding-left: 18px; }
+  .demo-facts li::before { content: ""; position: absolute; left: 0; top: 7px; width: 7px; height: 7px; border-radius: 3px; background: #81bfff; }
+  .demo-log {
+    background: #f7f9fc; border: 1px solid #eef1f6; border-radius: 12px;
+    padding: 14px 16px; font-family: ui-monospace, Consolas, monospace;
+    font-size: 11.5px; line-height: 1.7; color: #697283;
+    white-space: pre-wrap; min-height: 24px;
+  }
+  .demo-log b { color: #16181d; }
+  @media (max-width: 620px) {
+    .demo { padding: 18px 14px 40px; }
+    .demo-card { padding: 20px 18px; border-radius: 14px; }
+    .demo-card h1 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="demo">
+  <header class="demo-head">
+    <div class="demo-logo">В</div>
+    <div>
+      <div class="demo-brand">В Пути</div>
+      <div class="demo-tag">прототип · схема вагона</div>
+    </div>
+  </header>
+
+  <main class="demo-card">
+    <h1>Схема вагона — выбор места</h1>
+    <p class="demo-lead">
+      Самостоятельный виджет: плацкарт на 54 места и купе на 36. Раскладка вычисляется по номеру места
+      и типу вагона, а занятость, цены и подписи приходят из <code>train.cars[].seats[]</code>.
+      Можно открывать повторно — дублей не будет.
+    </p>
+    <div class="demo-actions">
+      <button type="button" class="demo-btn demo-btn-primary" data-open="platzkart">Плацкарт · вагон 05</button>
+      <button type="button" class="demo-btn" data-open="coupe">Купе · вагон 04</button>
+      <button type="button" class="demo-btn" data-open="platzkart" data-seat="13">Плацкарт с местом 13</button>
+      <button type="button" class="demo-btn" data-open="platzkart" data-view="list">Списком мест</button>
+    </div>
+    <ul class="demo-facts">
+      <li>Скриншот: <code>?open=platzkart</code> или <code>?open=coupe</code> (+ <code>&amp;seat=13</code>)</li>
+      <li>Адаптив: 1440 / 390, схема прокручивается по горизонтали на узком экране</li>
+      <li>Esc, крестик и «← К поездам» вызывают <code>onClose</code></li>
+    </ul>
+    <div class="demo-log" id="demo-log">События виджета появятся здесь…</div>
+  </main>
+</div>
+
+<script src="../shared/seatmap.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------ */
+  /*  Демо-данные: 4 вагона, детерминированно ~25% занятых, ~13% пасхалок */
+  /* ------------------------------------------------------------------ */
+
+  var PRICES = {
+    'main-lower': 1890,
+    'main-upper': 1690,
+    'side-lower': 1490,
+    'side-upper': 1290,
+    'coupe-lower': 2890,
+    'coupe-upper': 2490
+  };
+
+  var EGGS_PLATZKART = {
+    13: { icon: '✨', title: 'Счастливое место', text: '13-е место — счастливое. Проверено проводницей и двумя чайками.' },
+    17: { icon: '🎧', title: 'Плейлист в дорогу', text: 'Отсюда особенно хорошо слышно, как поёт рельсовая колея.' },
+    22: { icon: '🌅', title: 'Рассвет над Онегой', text: 'Отсюда видно Онежское озеро, когда поедем.' },
+    33: { icon: '🫖', title: 'Чайная полка', text: 'Нижняя полка у окна: идеально для чая и печенья.' },
+    40: { icon: '🐈', title: 'Кот-пассажир', text: 'Иногда здесь едет кот. Он смотрит в окно и мурчит.' },
+    44: { icon: '🍪', title: 'Печенье к чаю', text: 'Соседи обычно угощают печеньем. Здесь так принято.' },
+    50: { icon: '😴', title: 'Тихий уголок', text: 'Проводница говорит, что здесь лучше всех спится.' }
+  };
+
+  var EGGS_COUPE = {
+    5: { icon: '🍵', title: 'Чай у окна', text: 'В купе напротив всегда найдётся кипяток и разговоры до полуночи.' },
+    11: { icon: '🌙', title: 'Лунная полка', text: 'Верхняя полка: видно звёзды, если приоткрыть шторку.' },
+    21: { icon: '🪟', title: 'Лучший вид', text: 'Из этого купе лучше всего видно Онежское озеро, когда поедем.' },
+    27: { icon: '🎲', title: 'Счастливый билет', text: 'Говорят, с этого места начинаются самые неожиданные знакомства.' },
+    33: { icon: '☕', title: 'Кофе в дорогу', text: 'Проводница приносит кофе как раз к этому месту.' }
+  };
+
+  function makeSeats(type, carNo) {
+    var out = [];
+    var total = type === 'coupe' ? 36 : 54;
+    var eggMap = type === 'coupe' ? EGGS_COUPE : EGGS_PLATZKART;
+    for (var n = 1; n <= total; n++) {
+      var kind, label, windowFlag, upper;
+      if (type === 'coupe') {
+        upper = n % 2 === 0;
+        kind = upper ? 'coupe-upper' : 'coupe-lower';
+        label = upper ? 'Верхняя полка' : 'Нижняя полка';
+        windowFlag = true;
+      } else if (n <= 36) {
+        upper = n % 2 === 0;
+        kind = upper ? 'main-upper' : 'main-lower';
+        label = upper ? 'Верхняя полка' : 'Нижняя полка';
+        windowFlag = !upper;
+      } else {
+        upper = n % 2 !== 0;
+        kind = upper ? 'side-upper' : 'side-lower';
+        label = upper ? 'Боковая верхняя полка' : 'Боковая нижняя полка';
+        windowFlag = !upper;
+      }
+      var occupied = ((n * 7 + carNo * 3) % 4) === 0;
+      var seat = {
+        n: n,
+        free: !occupied,
+        kind: kind,
+        label: label,
+        price: PRICES[kind],
+        window: windowFlag,
+        egg: null
+      };
+      if (seat.free && eggMap[n]) seat.egg = eggMap[n];
+      out.push(seat);
+    }
+    return out;
+  }
+
+  var TRAIN = {
+    number: '002А',
+    name: 'Красная стрела',
+    from: 'Москва',
+    to: 'Санкт-Петербург',
+    dateLabel: '27 нояб, пт',
+    classLabel: 'Плацкарт',
+    note: null,
+    cars: [
+      { no: 4, type: 'coupe', typeLabel: 'Купе', seats: makeSeats('coupe', 4) },
+      { no: 5, type: 'platzkart', typeLabel: 'Плацкарт', seats: makeSeats('platzkart', 5) },
+      { no: 6, type: 'coupe', typeLabel: 'Купе', seats: makeSeats('coupe', 6) },
+      { no: 7, type: 'platzkart', typeLabel: 'Плацкарт', seats: makeSeats('platzkart', 7) }
+    ]
+  };
+
+  /* ------------------------------------------------------------------ */
+  /*  Демо-страница                                                      */
+  /* ------------------------------------------------------------------ */
+
+  var logEl = document.getElementById('demo-log');
+  var logLines = [];
+
+  function log(message) {
+    logLines.unshift(message);
+    if (logLines.length > 6) logLines.length = 6;
+    if (logEl) logEl.textContent = logLines.join('\n');
+  }
+
+  window.addEventListener('error', function (event) {
+    document.documentElement.setAttribute('data-js-error', String(event.message));
+  });
+
+  function openMap(kind, seatNo, view, passengers) {
+    var carNo = kind === 'coupe' ? 4 : 5;
+    var seat = seatNo ? Number(seatNo) : null;
+    SeatMap.open({
+      train: TRAIN,
+      carNo: carNo,
+      seatNo: seat,
+      passengers: passengers || (kind === 'coupe' ? 2 : 1),
+      foundEggs: 2,
+      onConfirm: function (sel) {
+        window.__lastConfirm = {
+          carNo: sel.carNo,
+          seatNo: sel.seatNo,
+          total: sel.total,
+          hasSeat: !!sel.seat
+        };
+        log('onConfirm → вагон ' + sel.carNo + ', место ' + sel.seatNo + ', итого ' + sel.total + ' ₽');
+      },
+      onClose: function () {
+        window.__lastClose = true;
+        log('onClose → схема закрыта');
+      }
+    });
+    log('open → ' + kind + ' (вагон ' + carNo + ')' + (seat ? ', место ' + seat : ''));
+    if (view === 'list') {
+      setTimeout(function () {
+        var btn = document.querySelector('.sm-overlay [data-sm-act="view"]');
+        if (btn) btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      }, 0);
+    }
+  }
+
+  document.querySelectorAll('[data-open]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      openMap(btn.getAttribute('data-open'), btn.getAttribute('data-seat'), btn.getAttribute('data-view'));
+    });
+  });
+
+  /* ------------------------------------------------------------------ */
+  /*  Автооткрытие по query-параметрам + самопроверка                    */
+  /* ------------------------------------------------------------------ */
+
+  var params = new URLSearchParams(location.search);
+  var kind = params.get('open');
+  var wantSeat = params.get('seat') ? Number(params.get('seat')) : null;
+  var wantPassengers = params.get('passengers') ? Number(params.get('passengers')) : null;
+  var wantView = params.get('view');
+  var selftest = params.get('selftest');
+  var noCenter = params.get('center') === '0';
+  var wantExpand = params.get('expand') === '1';
+
+  function q(sel) { return document.querySelector(sel); }
+  function qa(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+  function fire(el, type) {
+    if (!el) return false;
+    el.dispatchEvent(new MouseEvent(type || 'click', { bubbles: true, cancelable: true, view: window }));
+    return true;
+  }
+
+  function runSelftest() {
+    var results = [];
+    function check(name, ok, extra) {
+      results.push((ok ? 'PASS ' : 'FAIL ') + name + (extra ? ' (' + extra + ')' : ''));
+    }
+    try {
+      openMap('platzkart', null, null, 2);
+      check('overlay открыт', !!q('.sm-overlay'));
+      check('body заблокирован', document.body.style.overflow === 'hidden');
+      check('54 места в плацкарте', qa('.sm-overlay .sm-seat').length === 54, 'got ' + qa('.sm-overlay .sm-seat').length);
+      check('13 занятых', qa('.sm-overlay .sm-seat.is-busy').length === 13, 'got ' + qa('.sm-overlay .sm-seat.is-busy').length);
+      check('9 столиков', qa('.sm-overlay .sm-table-g').length === 9);
+      check('28 окон', qa('.sm-overlay .sm-win').length === 28, 'got ' + qa('.sm-overlay .sm-win').length);
+      check('тамбуры: 2 wc', qa('.sm-overlay .sm-tambour-text').length === 2, 'got ' + qa('.sm-overlay .sm-tambour-text').length);
+      check('иконки людей в тамбурах', qa('.sm-overlay .sm-ico').length >= 12, 'got ' + qa('.sm-overlay .sm-ico').length);
+      check('легенда', qa('.sm-overlay .sm-leg').length === 4);
+      check('панель: выберите место', /Выберите место/.test(q('.sm-side').textContent));
+
+      fire(q('.sm-seat[data-sm-seat="13"]'));
+      check('место выбрано', qa('.sm-overlay .sm-seat.is-sel').length === 1);
+      check('панель: место 13', /Место 13/.test(q('.sm-side').textContent));
+      check('пасхалка показана', !!q('.sm-eggcard'));
+      check('счётчик пасхалок 3', /Найдено пасхалок:\s*3/.test(q('.sm-side').textContent), (q('.sm-side').textContent.match(/Найдено пасхалок:\s*\d+/) || ['—'])[0]);
+      check('итого за 2 пассажиров', /3\s*780/.test(q('.sm-side').textContent), (q('.sm-side').textContent.match(/3\s*780[^0-9]{0,3}/) || ['—'])[0]);
+
+      fire(q('[data-sm-act="confirm"]'));
+      check('закрыто после подтверждения', !q('.sm-overlay'));
+      check('payload onConfirm', window.__lastConfirm && window.__lastConfirm.carNo === 5 &&
+        window.__lastConfirm.seatNo === 13 && window.__lastConfirm.total === 3780 &&
+        window.__lastConfirm.hasSeat === true, JSON.stringify(window.__lastConfirm));
+      check('body разблокирован', document.body.style.overflow !== 'hidden');
+
+      openMap('platzkart');
+      openMap('platzkart');
+      check('повторный open без дублей', qa('.sm-overlay').length === 1);
+      check('54 места после reopen', qa('.sm-overlay .sm-seat').length === 54);
+
+      fire(q('[data-sm-act="view"]'));
+      check('список мест', !!q('.sm-list') && qa('.sm-list .sm-chip').length === 54);
+      check('занятые disabled', qa('.sm-list .sm-chip.is-busy[disabled]').length === 13);
+      check('свободных 41', qa('.sm-list .sm-chip.is-free').length === 41);
+      fire(q('.sm-list .sm-chip.is-free'));
+      check('выбор из списка', !!q('.sm-chip.is-sel') && /Выбрать это место/.test(q('.sm-side').textContent));
+      fire(q('[data-sm-act="view"]'));
+      check('возврат к схеме', !!q('.sm-scheme') && !q('.sm-list'));
+
+      fire(q('[data-sm-act="car"][data-sm-car="4"]'));
+      check('купе: 36 мест', qa('.sm-overlay .sm-seat').length === 36, 'got ' + qa('.sm-overlay .sm-seat').length);
+      check('купе: 9 подписей', qa('.sm-overlay .sm-coupe-label').length === 9);
+      check('купе: нет боковых', qa('.sm-seat[data-sm-seat="37"]').length === 0);
+      fire(q('[data-sm-act="expand"]'));
+      check('развёрнуто', q('.sm-overlay').classList.contains('sm-expanded'));
+      fire(q('[data-sm-act="expand"]'));
+
+      window.__lastClose = false;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      check('Esc закрывает', !q('.sm-overlay'));
+      check('onClose вызван', window.__lastClose === true);
+    } catch (err) {
+      results.push('FAIL exception: ' + err.message);
+    }
+    var failed = results.filter(function (line) { return line.indexOf('FAIL') === 0; });
+    var summary = (failed.length ? 'SELFTEST FAIL' : 'SELFTEST PASS') + ' — ' + results.length + ' проверок';
+    document.title = summary;
+    document.documentElement.setAttribute('data-selftest', summary + '\n' + results.join('\n'));
+    if (logEl) logEl.textContent = summary + '\n' + results.join('\n');
+  }
+
+  if (params.get('audit')) {
+    setTimeout(function () {
+      var audit = {};
+      function rect(sel) {
+        var el = document.querySelector(sel);
+        if (!el) return null;
+        var r = el.getBoundingClientRect();
+        return { x: Math.round(r.left), w: Math.round(r.width) };
+      }
+      audit.vw = window.innerWidth;
+      audit.card = rect('.sm-card');
+      audit.head = rect('.sm-head');
+      audit.headTop = rect('.sm-head-top');
+      audit.back = rect('.sm-back');
+      audit.train = rect('.sm-trainline');
+      audit.actions = rect('.sm-head-actions');
+      audit.tabs = rect('.sm-cartabs');
+      audit.meta = rect('.sm-carmeta');
+      audit.side = rect('.sm-side');
+      audit.sideTop = Math.round((document.querySelector('.sm-side') || {}).getBoundingClientRect ? document.querySelector('.sm-side').getBoundingClientRect().top : -1);
+      audit.docScrollW = document.documentElement.scrollWidth;
+      audit.overflowX = document.documentElement.scrollWidth > window.innerWidth + 1;
+      document.documentElement.setAttribute('data-audit', JSON.stringify(audit));
+      document.title = 'AUDIT ' + JSON.stringify(audit);
+    }, 600);
+  }
+
+  if (selftest) {
+    setTimeout(runSelftest, 60);
+  } else if (kind === 'platzkart' || kind === 'coupe') {
+    setTimeout(function () {
+      openMap(kind, wantSeat, wantView, wantPassengers);
+      if (wantExpand) {
+        var expandBtn = document.querySelector('.sm-overlay [data-sm-act="expand"]');
+        if (expandBtn) expandBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      }
+      if (noCenter) {
+        var scroller = document.querySelector('.sm-overlay .sm-scroll');
+        if (scroller) scroller.scrollLeft = 0;
+      }
+    }, 30);
+  }
+})();
+</script>
+</body>
+</html>

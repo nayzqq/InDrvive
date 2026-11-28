@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>В Пути — поезд на карте в реальном времени</title>
+<meta name="description" content="В Пути — поезд на карте в реальном времени: следите за движением по маршруту, выбирайте вагон и место, слушайте объявления проводницы." />
+<meta name="theme-color" content="#0a1120" />
+<meta http-equiv="Cache-Control" content="no-store" />
+<meta property="og:title" content="В Пути — поезд на карте" />
+<meta property="og:description" content="Поезд на карте в реальном времени по расписанию РЖД. 3D-визуализация маршрута." />
+<meta property="og:type" content="website" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffc300'/%3E%3Ctext x='32' y='45' font-family='Arial' font-size='34' font-weight='800' text-anchor='middle' fill='%23121008'%3E%D0%92%3C/text%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="shared/datepicker.css" />
+<link rel="stylesheet" href="shared/seatmap.css" />
+<link rel="stylesheet" href="shared/booking.css" />
+<style>
+:root{
+  --bg:#eef1f6; --panel:#ffffff; --panel2:#f4f6fa;
+  --line:#e6eaf2; --text:#16181d; --muted:#697283; --accent:#ffc300; --gold:#ffcc00;
+  --black:#12141a; --link:#2563eb;
+  --grad:linear-gradient(135deg,#ffd23f 0%,#ff9d00 100%);
+  --shadow:0 18px 50px rgba(15,23,42,.14);
+  --shadow-sm:0 3px 12px rgba(15,23,42,.09);
+  --sheet-h:min(64vh,640px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;font-family:"YS Text","Inter","Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,Roboto,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;touch-action:manipulation}
+#scene{position:absolute;inset:0}
+
+/* ===== Верхняя панель ===== */
+#topbar{position:absolute;top:0;left:0;right:0;height:58px;display:flex;align-items:center;gap:12px;padding:0 14px;z-index:6;background:rgba(255,255,255,.78);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border-bottom:1px solid var(--line)}
+.tb-logo{width:38px;height:38px;flex:none;border:none;border-radius:12px;background:var(--grad);color:#181008;font-size:19px;font-weight:800;cursor:pointer;box-shadow:0 6px 16px rgba(255,157,0,.35);transition:transform .15s}
+.tb-logo:hover{transform:scale(1.04)}
+.tb-logo:active{transform:scale(.95)}
+.tb-info{flex:1;min-width:0;display:flex;flex-direction:column}
+.tb-title{font-size:15px;font-weight:800;line-height:1.1;color:var(--black);letter-spacing:-.2px}
+.tb-route{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-clock{flex:none;max-width:44vw;font-size:11px;font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.tb-clock b{color:var(--black);font-weight:700}
+
+/* ===== Статус станции ===== */
+.station-banner{position:absolute;top:70px;left:50%;transform:translateX(-50%);max-width:calc(100vw - 24px);z-index:6;font-size:12.5px;color:var(--text);background:rgba(255,255,255,.86);border:1px solid rgba(255,255,255,.7);border-radius:999px;padding:8px 16px;backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);box-shadow:var(--shadow-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.station-banner b{color:var(--black);font-weight:700}
+
+/* ===== Мини-карта ===== */
+#mini{position:absolute;top:70px;right:12px;width:min(216px,42vw);height:auto;border:1px solid var(--line);border-radius:14px;z-index:5;background:#eef1f4;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+
+/* ===== Кнопки зума ===== */
+#zoomCtl{position:absolute;right:12px;bottom:90px;display:flex;flex-direction:column;gap:8px;z-index:6}
+#zoomCtl button{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.9);color:var(--black);font-size:20px;font-weight:700;cursor:pointer;box-shadow:var(--shadow-sm);transition:all .15s;line-height:1;backdrop-filter:blur(8px)}
+#zoomCtl button:hover{background:var(--grad);border-color:transparent;box-shadow:0 8px 18px rgba(255,157,0,.35)}
+/* ===== круглая кнопка-меню и выпадающее меню поездки ===== */
+#menuBtn{position:absolute;left:14px;top:70px;z-index:9;width:46px;height:46px;border-radius:50%;
+  border:1px solid var(--line);background:rgba(255,255,255,.94);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:4px;cursor:pointer;box-shadow:0 6px 18px rgba(15,23,42,.12);transition:.15s}
+#menuBtn span{display:block;width:18px;height:2px;border-radius:2px;background:var(--black);transition:.15s}
+#menuBtn:hover,#menuBtn[aria-expanded="true"]{background:var(--grad);border-color:transparent}
+#menuBtn:hover span,#menuBtn[aria-expanded="true"] span{background:#181008}
+#rideMenu{position:absolute;left:14px;top:124px;z-index:9;width:272px;max-height:calc(100vh - 190px);
+  overflow-y:auto;padding:14px;border-radius:18px;background:rgba(255,255,255,.97);border:1px solid var(--line);
+  box-shadow:0 18px 50px rgba(15,23,42,.16);display:none;flex-direction:column;gap:10px}
+#rideMenu.open{display:flex}
+.rm-title{font-weight:800;font-size:13.5px;color:var(--black)}
+.rm-status{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
+.rm-status b{color:var(--black)}
+.rm-label{font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);font-weight:700;margin-top:2px}
+#rideMenu .weather-row{margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#rideMenu .weather-row button{padding:8px 6px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--muted);font-size:11.5px;cursor:pointer}
+#rideMenu .weather-row button.on{background:var(--grad);border-color:transparent;color:#181008;font-weight:700;box-shadow:0 4px 12px rgba(255,157,0,.25)}
+#rideMenu .btn{margin:0}
+#rideMenu .speed-row{margin:0}
+#rideMenu select{width:100%;font-size:13.5px;padding:10px 34px 10px 12px;text-overflow:ellipsis}
+/* прогресс тонкой полосой сверху */
+.top-progress{position:absolute;left:50%;transform:translateX(-50%);top:62px;width:min(520px,calc(100vw - 420px));z-index:6;padding:0}
+.top-progress #progressbar{height:6px;overflow:hidden}
+.top-progress #progressfill::after{display:none}
+.top-progress #progtxt{display:flex;justify-content:space-between;font-size:10px;margin-top:3px;color:var(--muted)}
+/* ночная тема */
+body.night #menuBtn,body.night #rideMenu{background:rgba(20,27,38,.96);border-color:#242f3e;color:#e8eef6}
+body.night #menuBtn span{background:#e8eef6}
+body.night .rm-title,body.night .rm-status b{color:#fff}
+body.night #rideMenu .weather-row button{background:#1b2431;border-color:#2a3647;color:#9fb0c6}
+body.night #rideMenu .weather-row button.on{background:#ffc300;color:#181008}
+body.no-ride #menuBtn,body.no-ride #rideMenu,body.no-ride .top-progress{display:none}
+
+#zoomCtl button:active{transform:scale(.92)}
+
+/* ===== Нижняя шторка ===== */
+#panel{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:600px;height:var(--sheet-h);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-bottom:none;border-radius:22px 22px 0 0;box-shadow:0 -14px 44px rgba(15,23,42,.2);z-index:5;overflow:hidden}
+.sheet-handle{width:44px;height:5px;flex:none;border-radius:99px;background:#d3d9e2;margin:10px auto 4px}
+.sheet-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 18px 12px}
+.brand{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:800;color:var(--black);letter-spacing:-.2px}
+.brand .logo{width:34px;height:34px;border-radius:10px;background:var(--grad);color:#181008;font-size:17px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 5px 14px rgba(255,157,0,.32)}
+.sheet-head .btn{width:auto;margin:0;padding:9px 16px;font-size:12.5px;flex:none}
+
+/* ===== Прогресс маршрута (в шторке) ===== */
+#progress{flex:none;padding:0 18px 6px}
+#progressbar{cursor:pointer;height:10px;background:var(--panel2);border-radius:999px;overflow:visible;border:1px solid var(--line)}
+#progressfill{height:100%;width:0;background:var(--grad);border-radius:999px;transition:width .2s;box-shadow:0 0 12px rgba(255,157,0,.6);position:relative}
+#progressfill::after{content:"";position:absolute;right:-6px;top:50%;transform:translateY(-50%);width:14px;height:14px;border-radius:50%;background:#ff9d00;border:2.5px solid #fff;box-shadow:0 0 10px rgba(255,157,0,.9)}
+#progtxt{display:flex;justify-content:space-between;font-size:10.5px;font-weight:500;color:var(--muted);margin-top:5px;padding:0 2px}
+
+/* ===== Тело шторки ===== */
+.sheet-body{flex:1;min-height:0;overflow-y:auto;padding:2px 18px 18px;scrollbar-width:thin;scrollbar-color:#cbd2dd transparent}
+.sheet-body::-webkit-scrollbar{width:8px}
+.sheet-body::-webkit-scrollbar-thumb{background:#cbd2dd;border-radius:8px}
+.lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin:14px 0 7px;font-weight:700}
+select,button{font:inherit;color:var(--text)}
+select{width:100%;appearance:none;-webkit-appearance:none;background-color:var(--panel2);background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23697283' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;border:1px solid var(--line);border-radius:12px;padding:11px 40px 11px 14px;color:var(--black);font-weight:500;transition:border-color .15s,box-shadow .15s;cursor:pointer}
+select:hover{border-color:#cdd5e0}
+select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,195,0,.18)}
+.car-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.car-tab{cursor:pointer;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:12px;font-weight:500;transition:all .15s;color:var(--muted)}
+.car-tab:hover{border-color:#cdd5e0;color:var(--black)}
+.car-tab.active{border-color:transparent;background:var(--grad);color:#181008;font-weight:700;box-shadow:0 4px 12px rgba(255,157,0,.28)}
+.seat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.seat{aspect-ratio:1.3;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;cursor:pointer;border-radius:9px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);transition:all .15s;position:relative}
+.seat:hover{border-color:var(--accent);color:var(--black);transform:translateY(-2px);box-shadow:0 6px 14px rgba(15,23,42,.12)}
+.seat.taken{opacity:.32;cursor:not-allowed;text-decoration:line-through}
+.seat.taken:hover{transform:none;box-shadow:none;border-color:var(--line)}
+.seat.yours{background:var(--grad);border-color:transparent;color:#181008;font-weight:800;animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,157,0,.55)}50%{box-shadow:0 0 0 8px rgba(255,157,0,0)}}
+.readout{padding:14px;border-radius:14px;background:var(--panel2);font-size:13px;display:flex;flex-direction:column;gap:8px}
+.stat{display:flex;justify-content:space-between;gap:10px}
+.stat span{color:var(--muted)}.stat b{color:var(--black);text-align:right;font-weight:600}
+.btn{width:100%;margin-top:14px;background:var(--grad);border:none;color:#181008;font-weight:700;padding:13px;border-radius:14px;cursor:pointer;transition:transform .15s,box-shadow .15s;font-size:13px;box-shadow:0 8px 20px rgba(255,157,0,.3)}
+.btn:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgba(255,157,0,.38)}
+.btn:active{transform:scale(.985);box-shadow:0 4px 12px rgba(255,157,0,.3)}
+.btn.ghost{background:var(--panel2);color:var(--black);border:1px solid var(--line);box-shadow:none;font-weight:600}
+.btn.ghost:hover{background:#edf0f5;box-shadow:none}
+.cam-row{display:flex;gap:6px;margin-top:10px}
+.cam-row button{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--muted);padding:9px;border-radius:11px;font-size:11px;font-weight:500;cursor:pointer;transition:all .15s}
+.cam-row button:hover{color:var(--black);border-color:#cdd5e0}
+.cam-row button.on{border-color:transparent;color:#181008;background:var(--grad);font-weight:700;box-shadow:0 4px 12px rgba(255,157,0,.25)}
+.speed-row{display:flex;align-items:center;gap:12px;margin-top:12px}
+.speed-row input{flex:1;-webkit-appearance:none;appearance:none;height:6px;border-radius:999px;background:#dde3ec;outline:none;cursor:pointer}
+.speed-row input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--black);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.3);cursor:pointer;transition:transform .12s}
+.speed-row input::-webkit-slider-thumb:hover{transform:scale(1.15)}
+.speed-row input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--black);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.3);cursor:pointer}
+.speed-row input::-moz-range-track{height:6px;border-radius:999px;background:#dde3ec}
+.speed-row span{font-size:11px;color:var(--muted);min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+.weather-row{display:flex;gap:6px;margin-top:10px}
+.weather-row button{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--muted);padding:9px 4px;border-radius:11px;font-size:12px;font-weight:500;cursor:pointer;transition:all .15s}
+.weather-row button:hover{color:var(--black);border-color:#cdd5e0}
+.weather-row button.on{border-color:transparent;color:#181008;background:var(--grad);font-weight:700;box-shadow:0 4px 12px rgba(255,157,0,.25)}
+.voice-btn{width:100%;margin-top:10px;background:var(--panel2);border:1px solid var(--line);color:var(--black);font-weight:600;padding:12px;border-radius:12px;cursor:pointer;font-size:12px;transition:all .15s}
+.voice-btn:hover{border-color:#cdd5e0}
+.voice-btn.active{border-color:var(--black);background:var(--black);color:#fff;box-shadow:0 6px 16px rgba(18,20,26,.28)}
+.legend{font-size:11px;color:var(--muted);margin-top:10px;line-height:1.6}
+.hint{font-size:10.5px;color:var(--muted);text-align:center;margin-top:12px;line-height:1.5}
+.hint a{color:var(--muted);text-decoration:none}
+
+/* ===== Тосты и карточки ===== */
+#voiceText{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);font-size:15px;color:#fff;background:rgba(15,17,22,.85);padding:13px 24px;border-radius:14px;letter-spacing:.2px;transition:opacity .4s;opacity:0;z-index:7;text-align:center;max-width:80vw;backdrop-filter:blur(10px);box-shadow:0 12px 32px rgba(0,0,0,.25)}
+#voiceText.show{opacity:1}
+#lmCard{display:none;position:absolute;top:120px;left:50%;transform:translateX(-50%);width:min(360px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;z-index:7;font-size:13px;line-height:1.5;box-shadow:var(--shadow);animation:lmIn .25s ease}
+@keyframes lmIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+#lmCard b{color:var(--black);font-size:15.5px}#lmCard .lc{font-size:11px;color:var(--muted);margin:3px 0 10px;font-weight:500}#lmCard p{color:var(--text);margin-bottom:12px}#lmCard button{background:var(--panel2);border:1px solid var(--line);color:var(--black);border-radius:10px;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:600;transition:all .15s}#lmCard button:hover{background:#edf0f5}
+
+/* ===== Экран выбора поезда ===== */
+#welcome{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:24px;overflow-y:auto;background:radial-gradient(860px 860px at -180px -320px,rgba(255,195,0,.12),transparent 62%),radial-gradient(760px 760px at calc(100% + 160px) calc(100% + 300px),rgba(37,99,235,.14),transparent 62%),#0a1120;color:#eef3fa;transition:opacity .45s ease,visibility .45s ease}
+#welcome.hide{opacity:0;visibility:hidden;pointer-events:none}
+.w-wrap{width:min(720px,100%);position:relative;margin:auto}
+.w-head{display:flex;gap:16px;align-items:center;margin-bottom:28px}
+.w-mark{width:56px;height:56px;border-radius:17px;background:linear-gradient(135deg,#ffd23f,#ff9d00);color:#181008;font-weight:800;font-size:26px;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 30px rgba(255,157,0,.4)}
+.w-title{font-size:34px;font-weight:800;letter-spacing:-.4px;line-height:1.05}
+.w-tag{color:#93a3b8;font-size:13.5px;margin-top:5px}
+.w-label{font-size:11px;letter-spacing:1.1px;text-transform:uppercase;color:#93a3b8;margin-bottom:12px;font-weight:700}
+.w-cards{display:flex;flex-direction:column;gap:11px}
+.w-card{display:flex;align-items:center;gap:16px;padding:18px 20px;border-radius:18px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.1);cursor:pointer;transition:transform .18s,border-color .18s,background .18s,box-shadow .18s;text-align:left;font:inherit;color:inherit;width:100%;backdrop-filter:blur(6px);animation:wcardIn .5s backwards}
+.w-card:nth-child(1){animation-delay:.05s}.w-card:nth-child(2){animation-delay:.13s}.w-card:nth-child(3){animation-delay:.21s}
+@keyframes wcardIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.w-card:hover{background:rgba(255,195,0,.12);border-color:rgba(255,195,0,.55);transform:translateY(-2px);box-shadow:0 16px 40px rgba(0,0,0,.3)}
+.w-card .num{font-weight:800;font-size:18px;color:#ffc300;min-width:62px}
+.w-card .route{display:block;font-size:15.5px;font-weight:600}
+.w-card .meta{display:block;color:#93a3b8;font-size:12.5px;margin-top:3px}
+.w-card .go{margin-left:auto;color:#64748b;font-size:24px;line-height:1;transition:transform .18s,color .18s}
+.w-card:hover .go{color:#ffc300;transform:translateX(3px)}
+.w-foot{margin-top:24px;color:#64748b;font-size:11.5px}
+
+/* ===== Ночная тема ===== */
+body.night #topbar{background:rgba(20,27,38,.82);border-color:#242f3e}
+body.night .tb-title{color:#eef2f8}
+body.night .tb-clock,body.night .tb-route{color:#8fa0b6}
+body.night .tb-clock b{color:#eef2f8}
+body.night .station-banner{background:rgba(20,27,38,.86);border-color:#242f3e;color:#dfe7f2}
+body.night .station-banner b{color:#eef2f8}
+body.night #panel{background:#141b26;border-color:#242f3e;box-shadow:0 -14px 44px rgba(0,0,0,.55)}
+body.night .sheet-handle{background:#2a3647}
+body.night .brand,body.night .stat b{color:#eef2f8}
+body.night .lbl,body.night .legend,body.night .stat span{color:#8fa0b6}
+body.night select,body.night .car-tab,body.night .seat{background-color:#1b2431;border-color:#2a3647;color:#c6d2e2}
+body.night select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238fa0b6' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+body.night .car-tab.active,body.night .seat.yours{background:var(--grad);border-color:transparent;color:#181008}
+body.night .readout{background:#1b2431}
+body.night .cam-row button,body.night .weather-row button,body.night .voice-btn{background:#1b2431;border-color:#2a3647;color:#c6d2e2}
+body.night .btn.ghost{background:#1b2431;border-color:#2a3647;color:#e8eef6}
+body.night #progtxt{color:#8fa0b6}
+body.night #progressbar{background:#1b2431;border-color:#2a3647}
+body.night .speed-row input{background:#2a3647}
+body.night #zoomCtl button{background:rgba(20,27,38,.85);border-color:#2a3647;color:#e8eef6}
+body.night #mini{border-color:#242f3e;background:#141b26}
+body.night .hint{color:#8fa0b6}
+
+/* ===== Детали-аккордеон ===== */
+.more summary{cursor:pointer;list-style:none;margin-top:16px;padding:12px 15px;border-radius:13px;background:var(--panel2);font-size:13px;font-weight:700;color:var(--black);display:flex;justify-content:space-between;align-items:center;transition:background .15s}
+.more summary:hover{background:#edf0f5}
+.more summary::-webkit-details-marker{display:none}
+.more summary::after{content:"+";color:var(--muted);font-size:18px;font-weight:500;transition:transform .2s}
+.more[open] summary::after{content:"–"}
+body.night .more summary{background:#1b2431}
+body.night .more summary:hover{background:#202a39}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ===== Адаптивность и движение ===== */
+@media (max-width:640px){
+  #mini{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001s!important;transition-duration:.001s!important}
+}
+
+/* ================= МИНИМАЛИЗМ: монохром + peek ================= */
+:root{
+  --shadow:0 10px 34px rgba(15,23,42,.10);
+  --shadow-sm:0 1px 5px rgba(15,23,42,.07);
+  --accent:#16181d;
+}
+#mini{display:none}
+.brand{flex:1;min-width:0}
+.brand-txt{font-size:13.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* шторка растёт по контенту (peek-состояние) */
+#panel{height:auto;max-height:var(--sheet-h);box-shadow:0 -12px 34px rgba(15,23,42,.12)}
+#zoomCtl{bottom:auto;top:70px}
+.sheet-handle{width:36px;height:4px;background:#e3e7ee}
+
+/* статус: станция + время */
+.sheet-status{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 18px 2px;font-size:12.5px;color:var(--muted)}
+.sheet-status b{color:var(--black);font-weight:700}
+.sheet-status #hudClock{font-size:11px;color:var(--muted);white-space:nowrap}
+.sheet-status #hudClock b{color:var(--black)}
+
+/* панель выбора места (сворачивается за кнопкой) */
+.seat-panel{flex:1;min-height:0;display:flex;flex-direction:column}
+.seat-panel>summary{list-style:none}
+.seat-panel>summary::-webkit-details-marker{display:none}
+.seat-cta{flex:none;display:flex;justify-content:space-between;align-items:center;margin:6px 18px 14px;padding:14px 16px;border-radius:14px;background:#16181d;color:#fff;font-weight:700;font-size:13px;cursor:pointer;list-style:none}
+.seat-cta::-webkit-details-marker{display:none}
+.seat-cta::after{content:"⌄";font-size:16px;opacity:.7}
+.seat-panel[open] .seat-cta::after{content:"⌃"}
+
+/* монохром: единственный цвет — логотип */
+.btn{background:#16181d;color:#fff;box-shadow:none}
+.btn:hover{box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.btn.ghost{background:var(--panel2);color:var(--black)}
+.progressfill{background:#16181d;box-shadow:none}
+.progressfill::after{background:#16181d;border-color:#fff;box-shadow:0 0 6px rgba(0,0,0,.4)}
+.seat.yours{background:#16181d;border-color:#16181d;color:#fff}
+.seat:hover{border-color:#16181d}
+.car-tab.active{background:#16181d;border-color:#16181d;color:#fff;font-weight:600;box-shadow:none}
+.weather-row button.on,.cam-row button.on{background:#16181d;border-color:#16181d;color:#fff;font-weight:600;box-shadow:none}
+select:focus{border-color:#16181d;box-shadow:0 0 0 3px rgba(22,24,29,.12)}
+#zoomCtl button:hover{background:#16181d;border-color:#16181d;color:#fff;box-shadow:none}
+.readout{background:transparent;padding:2px 0 0;gap:10px}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(22,24,29,.4)}50%{box-shadow:0 0 0 6px rgba(22,24,29,0)}}
+
+/* ночь — монохром (светлое на тёмном) */
+body.night .btn{background:#eef2f8;color:#141b26}
+body.night .seat-cta{background:#eef2f8;color:#141b26}
+body.night .car-tab.active,body.night .seat.yours{background:#eef2f8;border-color:#eef2f8;color:#141b26}
+body.night .weather-row button.on,body.night .cam-row button.on{background:#eef2f8;border-color:#eef2f8;color:#141b26}
+body.night .progressfill{background:#eef2f8}
+body.night .progressfill::after{background:#eef2f8;border-color:#141b26}
+body.night .seat:hover{border-color:#eef2f8}
+body.night #zoomCtl button:hover{background:#eef2f8;color:#141b26}
+
+/* экран выбора поезда — монохром */
+.w-card .num{color:#eef3fa}
+.w-card:hover{border-color:rgba(255,255,255,.32)}
+.w-card:hover .go{color:#eef3fa}
+
+/* ===== Стартовый экран покупки билетов ===== */
+body.no-ride #topbar,body.no-ride #panel,body.no-ride #zoomCtl,body.no-ride #mini,body.no-ride #loading,body.no-ride #voiceText,body.no-ride #lmCard{display:none!important}
+#panel .sheet-body{flex:1 1 auto;max-height:calc(var(--sheet-h) - 196px)}
+.btn-row{display:flex;gap:8px;margin-top:14px}
+.btn-row .btn{flex:1;margin-top:0;padding:12px 10px;font-size:12.5px}
+.btn-row .btn.ghost{font-weight:600}
+.readout .stat b small{font-weight:500;color:var(--muted);font-size:11px}
+.ride-teaser{display:flex;gap:8px;align-items:flex-start;margin-top:10px;padding:10px 12px;border-radius:12px;background:#fff8e6;border:1px solid #f1e3bb;font-size:11.5px;line-height:1.45;color:#6b5310}
+.ride-teaser .rt-ic{font-size:15px;line-height:1.2}
+body.night .ride-teaser{background:#241d08;border-color:#463a12;color:#e8d9a8}
+
+/* ===== Индикатор загрузки ===== */
+#loading{position:absolute;top:72px;left:50%;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:999px;padding:11px 18px;font-size:13px;font-weight:600;color:var(--black);box-shadow:var(--shadow-sm);opacity:0;pointer-events:none;transition:opacity .3s}
+#loading.show{opacity:1}
+.spinner{width:16px;height:16px;border:2px solid #d5dae2;border-top-color:#16181d;border-radius:50%;animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+body.night #loading{background:rgba(20,27,38,.94);border-color:#242f3e;color:#e8eef6}
+body.night .spinner{border-color:#2a3647;border-top-color:#eef2f8}
+</style>
+</head>
+<body class="no-ride">
+<noscript><div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#0b0e14;color:#fff;text-align:center;padding:30px;font:16px/1.7 system-ui">Для работы приложения нужен включённый JavaScript.</div></noscript>
+<div id="scene"></div>
+<div id="loading"><span class="spinner"></span>Загружаем карту…</div>
+
+<!-- Верхняя панель приложения -->
+<header id="topbar">
+  <button class="tb-logo" id="tbHome" onclick="openBooking()" aria-label="Выбрать поезд">В</button>
+  <div class="tb-info">
+    <div class="tb-title">В Пути</div>
+    <div class="tb-route" id="tbRoute">Поездка на карте</div>
+  </div>
+</header>
+
+<!-- Плавающие кнопки зума -->
+<div id="zoomCtl">
+  <button id="zIn" title="Приблизить">+</button>
+  <button id="zReset" title="Сбросить камеру">⌂</button>
+  <button id="zOut" title="Отдалить">−</button>
+</div>
+
+<!-- Мини-карта -->
+<canvas id="mini" width="880" height="440"></canvas>
+
+<!-- Круглая кнопка-меню слева -->
+<button id="menuBtn" aria-label="Меню поездки" aria-expanded="false">
+  <span></span><span></span><span></span>
+</button>
+
+<div id="rideMenu" role="menu">
+  <div class="rm-title" id="hudRoute">В пути</div>
+  <div class="rm-status"><span id="hudStation"><b>—</b></span><span id="hudClock"></span></div>
+
+  <div class="rm-label">Карта</div>
+  <div class="weather-row" id="mapRow">
+    <button data-m="scheme" class="on">Схема</button>
+    <button data-m="sat">Спутник</button>
+    <button data-m="night">Ночь</button>
+  </div>
+
+  <div class="rm-label">Погода</div>
+  <div class="weather-row" id="weatherRow">
+    <button data-w="clear" class="on">Ясно</button>
+    <button data-w="rain">Дождь</button>
+    <button data-w="snow">Снег</button>
+  </div>
+
+  <div class="rm-label">Моя станция выхода</div>
+  <select id="exitSel"></select>
+
+  <div class="rm-label">Скорость времени</div>
+  <div class="speed-row">
+    <span>1×</span>
+    <input type="range" id="speed" min="0" max="3.5" step="0.1" value="1">
+    <span id="speedVal">10×</span>
+  </div>
+
+  <button class="btn ghost" id="seatMapBtn">Схема вагона</button>
+  <button class="btn" id="fly">Вернуться к моему месту</button>
+  <button class="voice-btn" id="voiceBtn">Голос проводницы</button>
+  <button class="btn ghost" id="changeTrain">Сменить поезд</button>
+
+  <div class="readout" id="readout" style="display:none"></div>
+  <div class="hint" id="attr" style="position:static;margin:0;padding:0;border:0;background:none;box-shadow:none;white-space:normal">Перетаскивание — сдвиг карты</div>
+</div>
+
+<!-- Тонкий прогресс маршрута сверху -->
+<div id="progress" class="top-progress">
+  <div id="progressbar"><div id="progressfill"></div></div>
+  <div id="progtxt"><span id="progFrom"></span><span id="progTo"></span></div>
+</div>
+
+<div id="voiceText"></div>
+<div id="lmCard"></div>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+<script src="shared/datepicker.js"></script>
+<script src="shared/seatmap.js"></script>
+<script src="shared/train-data.js"></script>
+<script src="shared/booking.js"></script>
+<script>
+"use strict";
+/* локальное сохранение настроек пользователя */
+const store={
+  get(k){try{return localStorage.getItem('vp_'+k)}catch(e){return null}},
+  set(k,v){try{localStorage.setItem('vp_'+k,v)}catch(e){}}
+};
+/* ================= ДАННЫЕ ================= */
+/* базовые коридоры — только для геометрии путей (данные расписания живёт в shared/train-data.js) */
+const CORRIDOR_ROUTES = [
+  {id:"002А", name:"Красная стрела", from:"Москва", to:"Санкт-Петербург", durMin:480, dep:"23:55", t:[0,110,220,480], delay:0, cars:8, loco:"ep", carType:"coupe",
+   path:null, si:[0, 115, 240, 471],
+   stations:["Москва","Тверь","Бологое","Санкт-Петербург"]},
+  {id:"016Г", name:"Премиум", from:"Москва", to:"Казань", durMin:706, dep:"07:30", t:[0,150,360,706], delay:12, cars:12, loco:"ep", carType:"platzkart",
+   path:null, si:[0, 118, 277, 596],
+   stations:["Москва","Владимир","Нижний Новгород","Казань"]},
+  {id:"350А", name:"Северная столица", from:"Санкт-Петербург", to:"Мурманск", durMin:1514, dep:"18:10", t:[0,420,900,1514], delay:0, cars:10, loco:"classic", carType:"coupe",
+   path:null, si:[0, 328, 673, 1222],
+   stations:["Санкт-Петербург","Петрозаводск","Кемь","Мурманск"]}
+];
+/* динамические рейсы: сюда попадает выбранный на экране билетов поезд */
+const ROUTES = [];
+const MODEL_SCALE=0.3, LM_SCALE=0.1, DWELL=3, SCALE=420, CAR_LEN=14, CAR_GAP=2.2, CAR_W=3.6, CAR_H=5.0;
+const C={loco:0x3d8bfd,body:0xe8eef6,roof:0x5a6880,strip:0xdf5a5a,gold:0xf0c75e};
+
+let tiles=new Map(),tileTint=0xffffff,tileTimer=0,lmObjs=[],sun,hemi,stationD=[],announced=new Set(),sim={t:0};
+let scene,camera,renderer,controls;
+let trainGroup,carMeshes=[],ground,trackLine,trail,snowP,rainP;
+let track=null;                      // {pts:[lat,lng], length, pointAt(d)}
+let anim={d:0,speed:10,paused:false};
+let state={route:0,car:1,seat:null,seatInfo:null,cam:"overview",weather:"clear",mapMode:"scheme",voice:false,pos:0,night:false,
+  rideStarted:false, ridePayload:null, windowTeaser:null, windowSeen:{}};
+let flight=null, nextStationIdx=0;
+
+/* ================= ГЕО ================= */
+let ELLIPSOID=true;   // true: Яндекс (EPSG:3395); false: Esri/OSM/Google (EPSG:3857). Сервер сообщает через /config
+function mY(lat){const f=lat*Math.PI/180;let v=Math.log(Math.tan(Math.PI/4+f/2));
+  if(ELLIPSOID){const e=0.0818191908426,sn=Math.sin(f);v+=e/2*Math.log((1-e*sn)/(1+e*sn))}   // поправка на эллипсоид WGS84 (~20 км по широте)
+  return 180/Math.PI*v}
+function toScene(lat,lng,r){return [(lng-r.path[0][1])*SCALE, -(mY(lat)-mY(r.path[0][0]))*SCALE]}
+function segLen(sceneDelta){return Math.hypot(sceneDelta[0],sceneDelta[1])}
+function buildTrack(r){
+  // реальные точки пути (geo-рельсы, плотные ~100 м): без сплайна, чтобы поезд не «срезал» углы
+  const v=r.path.map(p=>{const q=toScene(p[0],p[1],r);return new THREE.Vector3(q[0],0,q[1])});
+  const pts=v.map(p=>[p.x,p.z]),cum=[0];
+  for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  const length=cum[cum.length-1];
+  // сглаженные направления: разность через +/-2 точки (плавный курс без рывков)
+  const dirs=[];for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-2)],b=pts[Math.min(pts.length-1,i+2)];
+    dirs.push([b[0]-a[0],b[1]-a[1]]);}
+  return {pts,cum,length,curve:{getPoints:()=>v,getPoint:t=>v[Math.min(v.length-1,Math.floor(t*(v.length-1)))]},
+    pointAt(d){
+      d=Math.max(0,Math.min(length,d));let i=1;while(i<pts.length-1&&cum[i]<d)i++;
+      const dd=cum[i]-cum[i-1]||1,f=(d-cum[i-1])/dd,dir=dirs[i]||[0,0];
+      return{pos:[pts[i-1][0]+(pts[i][0]-pts[i-1][0])*f,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*f],dir};
+    }};
+}
+
+/* ================= СЦЕНА ================= */
+function initScene(){
+  scene=new THREE.Scene();scene.background=new THREE.Color(0xe6ebf1);
+  scene.fog=null;
+  camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,1,400000);
+  camera.position.set(0,71,26);
+  renderer=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true});
+  if(THREE.sRGBEncoding!==undefined)renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.physicallyCorrectLights=true;
+  scene.domRenderer=renderer;
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  document.getElementById('scene').appendChild(renderer.domElement);
+  controls=new THREE.OrbitControls(camera,renderer.domElement);
+  // управление как в картах/такси: ЛКМ и ПКМ — перетаскивание, колесо — зум, вращение выключено
+  controls.enableRotate=false;
+  controls.screenSpacePanning=false;   // пан строго по земле: иначе камера «уезжает» по вертикали и карта кажется приближающейся при перетаскивании
+  controls.enableDamping=true;controls.dampingFactor=0.12;
+  controls.minPolarAngle=controls.maxPolarAngle=0.35;   // фиксированный наклон ~20° (карта без горизонта)
+  controls.mouseButtons={LEFT:THREE.MOUSE.PAN,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.PAN};
+  controls.touches={ONE:THREE.TOUCH.PAN,TWO:THREE.TOUCH.DOLLY_PAN};
+  controls.minDistance=25;controls.maxDistance=2200;
+  controls.addEventListener('end',()=>{try{updateTiles()}catch(e){}});
+  window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+  addLights();addStars();
+  requestAnimationFrame(animate);
+}
+function addLights(){
+  hemi=new THREE.HemisphereLight(0xdfe9f5,0x33414f,0.85);scene.add(hemi);
+  sun=new THREE.DirectionalLight(0xfff2df,1.5);
+  sun.position.set(500,900,350);sun.castShadow=true;
+  sun.shadow.mapSize.set(4096,4096);sun.shadow.camera.far=3200;
+  sun.shadow.camera.left=-600;sun.shadow.camera.right=600;
+  sun.shadow.camera.top=600;sun.shadow.camera.bottom=-600;
+  sun.shadow.bias=-0.0005;
+  scene.add(sun);
+  // мягкая подсветка снизу, чтобы поезд не сливался с картой
+  const fill=new THREE.DirectionalLight(0x88b0dd,0.5);
+  fill.position.set(-400,300,-500);scene.add(fill);
+}
+let starField=null;
+function addStars(){
+  const a=[];for(let i=0;i<1400;i++){const th=Math.random()*Math.PI*2,ph=Math.acos(rand(-1,1)),R=4800;a.push(R*Math.sin(ph)*Math.cos(th),R*Math.cos(ph),R*Math.sin(ph)*Math.sin(th));}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));
+  starField=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:3.2,transparent:true,opacity:.95,depthWrite:false}));
+  scene.add(starField);
+}
+/* скрыть звёзды днём */
+function setStarsVisible(v){if(starField)starField.visible=v}
+function rand(a,b){return a+Math.random()*(b-a)}
+
+/* ================= МИР (трек, станции) ================= */
+function rebuildWorld(r){
+  clearTiles();clearBase();
+  [ground,trackLine,trail,trainGroup].forEach(o=>{if(o){o.traverse&&o.traverse(x=>{if(x.geometry)x.geometry.dispose()});scene.remove(o)}});
+  if(scene.userData.scenery){scene.userData.scenery.forEach(o=>scene.remove(o));scene.userData.scenery=[];}
+  if(scene.userData.trackRails){scene.userData.trackRails.forEach(o=>{scene.remove(o);if(o.geometry)o.geometry.dispose();});scene.userData.trackRails=[];}
+  carMeshes=[];ground=trackLine=trail=trainGroup=null;track=null;
+  track=buildTrack(r);
+  stationD=r.si.map(k=>track.cum[k]);
+  buildBaseLayer(r);
+  // тонкая светлая линия пути под поездом
+  const lp=[];for(let i=0;i<track.pts.length;i+=2)lp.push(new THREE.Vector3(track.pts[i][0],0.12,track.pts[i][1]));
+  trackLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints(lp),
+    new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.9}));
+  scene.add(trackLine);
+  // пол
+  ground=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.MeshStandardMaterial({color:0xdde3ea,roughness:1}));
+  ground.rotation.x=-Math.PI/2;ground.position.y=-30;ground.receiveShadow=true;scene.add(ground);
+  addScenery();
+  // станции
+  for(let i=0;i<r.stations.length;i++){
+    const p=r.path[r.si[i]],sc=toScene(p[0],p[1],r),tq=track.pointAt(stationD[i]),ha=Math.atan2(tq.dir[0],tq.dir[1]),px=Math.cos(ha)*12,pz=-Math.sin(ha)*12;
+    const plat=new THREE.Mesh(new THREE.BoxGeometry(4.5,0.6,10),new THREE.MeshStandardMaterial({color:0xf3f5f7,roughness:.9}));
+    plat.rotation.y=ha;plat.position.set(sc[0]+px,-1.0,sc[1]+pz);plat.receiveShadow=true;plat.castShadow=true;scene.add(plat);
+    addLabel(sc[0]+px*1.4,sc[1]+pz*1.4,r.stations[i]);
+  }
+  buildTrain();
+}
+function addLabel(x,y,txt){
+  const cv=document.createElement('canvas');cv.width=512;cv.height=140;
+  const c=cv.getContext('2d');c.font='bold 60px Segoe UI';
+  c.shadowColor='rgba(0,0,0,.28)';c.shadowBlur=16;c.fillStyle='#fff';rounded(c,14,12,420,110,24);c.fill();c.shadowBlur=0;
+  c.fillStyle='#111';c.fillText(txt,32,86);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthTest:false}));
+  sp.position.set(x,14,y);sp.scale.set(7,1.95,1);scene.add(sp);
+}
+function rounded(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+
+/* ===== карта: 4 уровня детализации (LOD) вокруг поезда; тайлы идут через server.py (CORS + кэш) ===== */
+let TILE_TPL=null, TPL_DARK=null, TPL_SAT=null;   // прямые адреса из /config
+let MAP_MODE='scheme';                            // scheme | sat | night
+function activeTpl(){
+  if(MAP_MODE==='night')return TPL_DARK||TILE_TPL;
+  if(MAP_MODE==='sat')return TPL_SAT||TILE_TPL;
+  return TILE_TPL;
+}
+const TILE_URL=(z,x,y)=>{
+  const tpl=activeTpl();
+  if(tpl)return tpl.replace('{x}',x).replace('{y}',y).replace('{z}',z);
+  return '/tile/'+z+'/'+x+'/'+y;
+};
+/* ОДИН слой карты на фиксированном зуме: не переключается и не пропадает при любом масштабе */
+const TILE_MIN_Z=3, TILE_MAX_Z=14;    // как в FR24: от мира до улицы
+let tileZNow=0, prevZ=-1, baseTiles=new Map();
+const tileQ=[];let tileActive=0;const TILE_MAX=12;
+function updateLoadingUI(){
+  const el=document.getElementById('loading');
+  if(!el)return;
+  // показываем только пока не готова видимая часть карты (фоновая предзагрузка не считается)
+  let total=0, loaded=0;
+  for(const [k,m] of tiles){ if(k.lastIndexOf(tileZNow+'/',0)===0){ total++; if(m.material.map) loaded++; } }
+  const ready = total>0 ? loaded/total>=0.9 : false;
+  el.classList.toggle('show', !ready && (tileActive>0||tileQ.length>0));
+}
+function pumpTiles(){
+  while(tileActive<TILE_MAX&&tileQ.length){
+    const j=tileQ.shift();
+    if(!j.mesh.parent)continue;   // тайл от предыдущего поколения — уже не нужен
+    tileActive++;
+    const done=()=>{tileActive--;pumpTiles();};
+    new THREE.TextureLoader().load(j.url,t=>{
+      if(j.mesh.parent){t.anisotropy=8;if(THREE.sRGBEncoding!==undefined)t.encoding=THREE.sRGBEncoding;
+        j.mat.map=t;j.mat.needsUpdate=true;j.mesh.visible=true;}
+      done();updateLoadingUI();
+    },undefined,done);
+  }
+  updateLoadingUI();
+}
+const prefetched=new Set();
+function prefetchTile(z,tx,ty){
+  const n=Math.pow(2,z); if(ty<0||ty>=n)return;
+  const url=TILE_URL(z,tx,ty);
+  if(prefetched.has(url))return; prefetched.add(url);
+  const im=new Image(); im.crossOrigin='anonymous'; im.src=url;   // просто в кэш браузера
+}
+function prefetchAround(z,cx,cy,k){
+  for(let dx=-k;dx<=k;dx++)for(let dy=-k;dy<=k;dy++)prefetchTile(z,cx+dx,cy+dy);
+}
+function requestTile(url,mat,mesh){
+  /* без дедупликации по URL: после clearTiles() создаётся новое поколение мешей
+     с теми же адресами, и старый «pending» не должен блокировать загрузку */
+  tileQ.push({url,mat,mesh});pumpTiles();
+}
+function disposeTile(m){scene.remove(m);m.geometry.dispose();if(m.material.map)m.material.map.dispose();m.material.dispose()}
+function clearTiles(){tiles.forEach(disposeTile);tiles.clear()}
+function clearBase(){baseTiles.forEach(disposeTile);baseTiles.clear()}
+function buildBaseLayer(r){
+  // постоянная подложка всего мира (z3, 8x8 тайлов): карта есть всегда, даже пока грузится детальный слой
+  clearBase();
+  const z=2,n=4,tsz=360/n*SCALE,o=r.path[0],oy=mY(o[0]);
+  for(let tx=0;tx<n;tx++)for(let ty=0;ty<n;ty++){
+    const mat=new THREE.MeshBasicMaterial({color:tileTint}),mesh=new THREE.Mesh(new THREE.PlaneGeometry(tsz,tsz),mat);
+    mesh.rotation.x=-Math.PI/2;mesh.visible=false;
+    mesh.position.set(((tx+.5)/n*360-180-o[1])*SCALE,-0.9,-((180-(ty+.5)/n*360)-oy)*SCALE);
+    scene.add(mesh);baseTiles.set(tx+'/'+ty,mesh);
+    requestTile(TILE_URL(z,tx,ty),mat,mesh);
+  }
+}
+function updateTiles(){
+  if(!trainGroup)return;const r=ROUTES[state.route],o=r.path[0],oy=mY(o[0]);
+  const c=controls?controls.target:trainGroup.position;
+  const lng=c.x/SCALE+o[1],my=-c.z/SCALE+oy;
+  const h=camera.position.distanceTo(c);
+  const vh=2*h*Math.tan(camera.fov*Math.PI/360),vw=vh*camera.aspect;
+  const need=Math.max(vw,vh);
+  // уровень: примерно 8 тайлов на экран, как в картах
+  let z=Math.round(Math.log2(360*SCALE*5/Math.max(1,need)));
+  z=Math.max(TILE_MIN_Z,Math.min(TILE_MAX_Z,z));
+  const n=Math.pow(2,z),tsz=360/n*SCALE;
+  const K=Math.max(2,Math.min(6,Math.ceil(need/2/tsz)+2));
+  const cx=Math.floor((lng+180)/360*n),cy=Math.floor((180-my)/360*n),keep=new Set();
+  // при смене уровня оставляем один предыдущий слой (он виден, пока новый грузится), остальные убираем
+  if(z!==tileZNow){
+    const oldZ=tileZNow;tileZNow=z;prevZ=(oldZ>=TILE_MIN_Z)?oldZ:-1;
+    tiles.forEach((m,k)=>{const tz=+k.split('/')[0];if(tz!==oldZ){disposeTile(m);tiles.delete(k);}});
+  }
+  const yLevel=-0.55+(z-3)*0.02;
+  for(let r=0;r<=K;r++)for(let dx=-r;dx<=r;dx++)for(let dy=-r;dy<=r;dy++){
+    if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;
+    const tx=cx+dx,ty=cy+dy;if(ty<0||ty>=n)continue;const key=z+'/'+tx+'/'+ty;keep.add(key);if(tiles.has(key))continue;
+    const mat=new THREE.MeshBasicMaterial({color:tileTint}),mesh=new THREE.Mesh(new THREE.PlaneGeometry(tsz,tsz),mat);
+    mesh.rotation.x=-Math.PI/2;mesh.visible=false;
+    mesh.position.set(((tx+.5)/n*360-180-o[1])*SCALE,yLevel,-((180-(ty+.5)/n*360)-oy)*SCALE);
+    scene.add(mesh);tiles.set(key,mesh);
+    requestTile(TILE_URL(z,tx,ty),mat,mesh);
+  }
+  tiles.forEach((m,k)=>{const parts=k.split('/'),tx=+parts[1],ty=+parts[2];
+    if(!keep.has(k)&&(Math.abs(tx-cx)>K+1||Math.abs(ty-cy)>K+1)){disposeTile(m);tiles.delete(k);}});
+  // текущий слой полностью загружен — прошлый больше не нужен
+  if(prevZ>=0&&prevZ!==z){
+    let total=0,loaded=0;
+    tiles.forEach((m,k)=>{if(+k.split('/')[0]===z){total++;if(m.material.map)loaded++;}});
+    if(total>0&&loaded===total){
+      tiles.forEach((m,k)=>{if(+k.split('/')[0]===prevZ){disposeTile(m);tiles.delete(k);}});
+      prevZ=-1;
+      // прогреваем соседние уровни в кэш браузера: зум потом мгновенный
+      const scale=Math.pow(2,1);
+      prefetchAround(z-1,Math.floor(cx/2),Math.floor(cy/2),2);
+      prefetchAround(z+1,cx*2,cy*2,1);
+    }
+  }
+}
+
+/* ===== достопримечательности ===== */
+const LM={
+ "Москва":[
+  {n:"Собор Василия Блаженного",la:55.7525,lo:37.6231,k:"church",t:"Покровский собор на Красной площади. Строился в 1555–1561 годах по велению Ивана Грозного в память о взятии Казани. Девять церквей под разноцветными куполами образуют единый ансамбль."},
+  {n:"Останкинская башня",la:55.8197,lo:37.6117,k:"tower",t:"Телебашня высотой 540 метров, построена в 1967 году. До 1976 года была самой высокой отдельно стоящей конструкцией в мире, пока её не превзошла CN Tower."}],
+ "Тверь":[{n:"Тверской путевой дворец",la:56.8596,lo:35.9003,k:"palace",t:"Дворец на берегу Волги, построенный в XVIII веке как остановка императорского двора на пути между столицами. К его строительству причастен архитектор Матвей Казаков."}],
+ "Санкт-Петербург":[
+  {n:"Петропавловский собор",la:59.9500,lo:30.3167,k:"spire",t:"Главный собор Петропавловской крепости, возведён в 1712–1733 годах по проекту Доменико Трезини. Шпиль колокольни — около 122 метров."},
+  {n:"Исаакиевский собор",la:59.9341,lo:30.3061,k:"dome",t:"Построен в 1818–1858 годах по проекту Огюста Монферрана. Золочёный купол виден из многих точек города."}],
+ "Владимир":[{n:"Золотые ворота",la:56.1288,lo:40.4049,k:"gate",t:"Оборонительные ворота 1158–1164 годов, построены при князе Андрее Боголюбском как парадный въезд в город. Редкий сохранившийся памятник домонгольского зодчества."}],
+ "Нижний Новгород":[{n:"Нижегородский кремль",la:56.3287,lo:44.0020,k:"kremlin",t:"Крепость на высоком берегу при слиянии Оки и Волги. Каменные стены возведены в 1500–1515 годах."}],
+ "Казань":[{n:"Казанский кремль",la:55.7989,lo:49.1046,k:"kremlin",t:"Объект Всемирного наследия ЮНЕСКО с 2000 года. Мечеть Кул-Шариф открыта здесь в 2005 году на месте мечети XVI века, разрушенной в 1552-м."}],
+ "Петрозаводск":[{n:"Онежская набережная",la:61.7850,lo:34.3870,k:"pier",t:"Набережная Онежского озера — главное место прогулок горожан. Здесь стоят скульптуры, подаренные городами-побратимами."}],
+ "Кемь":[{n:"Успенский собор",la:64.9540,lo:34.5920,k:"wood",t:"Деревянный шатровый собор, построенный в 1711–1714 годах, — один из старейших сохранившихся деревянных соборов Русского Севера."}],
+ "Мурманск":[{n:"Памятник «Алёша»",la:68.9500,lo:33.0600,k:"monument",t:"Мемориал защитникам Советского Заполярья, открыт в 1974 году. Высота фигуры солдата — 35,5 метра."}]
+};
+LM["СПб"]=LM["Санкт-Петербург"];
+function lblSprite(t){const cv=document.createElement('canvas');cv.width=640;cv.height=110;const c=cv.getContext('2d');
+  c.font='bold 38px Segoe UI';c.shadowColor='rgba(0,0,0,.28)';c.shadowBlur=14;c.fillStyle='#fff';rounded(c,6,6,628,98,22);c.fill();c.shadowBlur=0;c.fillStyle='#111';c.textAlign='center';c.fillText(t,320,70);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthTest:false}));sp.scale.set(46,7.9,1);return sp}
+function makeLandmark(l){
+  const g=new THREE.Group(),M=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r===undefined?.7:r}),G=THREE;
+  const add=(geo,mat,x,y,z)=>{const m=new G.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;g.add(m);return m};
+  const wall=M(0xe9dcc3),roof=M(0x8d4a3a),gold=M(0xf0c75e,.3),stone=M(0xb9b2a5),red=M(0xb5493a),grey=M(0x6c7a86);let H=30;
+  switch(l.k){
+   case"church":add(new G.BoxGeometry(12,12,12),wall,0,6,0);[0xc0392b,0x2e86c1,0x27ae60,0xf0c75e].forEach((c,i)=>add(new G.SphereGeometry(3.2,12,10),M(c,.4),i%2?4.5:-4.5,14,i<2?4.5:-4.5));add(new G.SphereGeometry(4.6,14,12),gold,0,17,0);H=26;break;
+   case"tower":add(new G.CylinderGeometry(1.2,3.2,70,12),stone,0,35,0);add(new G.CylinderGeometry(4.2,4.2,5,12),wall,0,50,0);add(new G.CylinderGeometry(.25,.6,34,6),red,0,87,0);H=100;break;
+   case"spire":add(new G.BoxGeometry(14,14,22),wall,0,7,0);add(new G.BoxGeometry(5,24,5),wall,0,26,-5);add(new G.ConeGeometry(2.6,28,8),gold,0,52,-5);H=68;break;
+   case"dome":add(new G.BoxGeometry(26,16,26),wall,0,8,0);add(new G.CylinderGeometry(8,8,10,20),wall,0,21,0);add(new G.SphereGeometry(8.4,18,12,0,Math.PI*2,0,Math.PI/2),gold,0,26,0);H=40;break;
+   case"kremlin":[[0,-14,28,2],[0,14,28,2],[-14,0,2,28],[14,0,2,28]].forEach(a=>add(new G.BoxGeometry(a[2],7,a[3]),red,a[0],3.5,a[1]));[[-14,-14],[14,-14],[-14,14],[14,14]].forEach(a=>{add(new G.CylinderGeometry(2.8,3,13,10),red,a[0],6.5,a[1]);add(new G.ConeGeometry(3.4,6,10),roof,a[0],16,a[1])});H=28;break;
+   case"palace":add(new G.BoxGeometry(22,9,10),M(0xe8c88a),0,4.5,0);add(new G.ConeGeometry(9,5,4),roof,0,11.5,0).rotation.y=Math.PI/4;add(new G.BoxGeometry(6,12,4),wall,0,6,6);H=22;break;
+   case"gate":add(new G.BoxGeometry(14,10,6),wall,0,5,0);add(new G.SphereGeometry(3,12,10),gold,0,12,0);H=22;break;
+   case"wood":add(new G.BoxGeometry(7,8,7),M(0x9b7348),0,4,0);add(new G.ConeGeometry(6,14,8),M(0x6e5538),0,15,0);add(new G.SphereGeometry(1.2,8,8),gold,0,22.5,0);H=26;break;
+   case"monument":add(new G.CylinderGeometry(3.5,6,26,4),stone,0,13,0);add(new G.CylinderGeometry(1.6,2.2,7,8),grey,0,29,0);add(new G.SphereGeometry(2.4,10,10),grey,0,34,0);H=40;break;
+   default:add(new G.BoxGeometry(40,1.2,6),stone,0,.6,0);[-15,-5,5,15].forEach(x=>add(new G.CylinderGeometry(.5,.5,6,6),grey,x,3,2));H=14;
+  }
+  const hit=add(new G.SphereGeometry(H*.75,8,6),new G.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),0,H*.5,0);hit.castShadow=false;
+  g.userData.h=H;return g;
+}
+function addScenery(){
+  scene.userData.scenery=[];lmObjs=[];const r=ROUTES[state.route];
+  r.stations.forEach(st=>(LM[st]||[]).forEach(l=>{
+    const g=makeLandmark(l),q=toScene(l.la,l.lo,r);l.c=st==="СПб"?"Санкт-Петербург":st;
+    g.position.set(q[0],0,q[1]);g.scale.setScalar(.001);g.visible=false;g.userData.lm=l;g.userData.seen=false;
+    scene.add(g);scene.userData.scenery.push(g);lmObjs.push(g);
+    // подпись — отдельным спрайтом в мире: не сжимается вместе с моделью
+    const sp=lblSprite(l.n);sp.position.set(q[0],g.userData.h*LM_SCALE+4,q[1]);sp.scale.set(8.5,1.5,1);
+    sp.visible=false;g.userData.lbl=sp;scene.add(sp);scene.userData.scenery.push(sp);
+  }));
+}
+function lmTick(dt){
+  if(!trainGroup)return;
+  lmObjs.forEach(g=>{
+    const d=Math.hypot(trainGroup.position.x-g.position.x,trainGroup.position.z-g.position.z),on=d<420;
+    const k=g.scale.x+((on?LM_SCALE:0)-g.scale.x)*Math.min(1,dt*4);g.scale.setScalar(Math.max(k,.001));g.visible=k>LM_SCALE*.2;
+    if(g.userData.lbl)g.userData.lbl.visible=g.visible;
+    if(on&&!g.userData.seen){g.userData.seen=true;if(state.voice)announce('За окном — '+g.userData.lm.n)}
+    if(on&&state.windowTeaser&&g.userData.lm&&g.userData.lm.n===state.windowTeaser.name&&!state.windowSeen[g.userData.lm.n]){
+      state.windowSeen[g.userData.lm.n]=1;
+      announce('🪟 Из окна вашего места №'+state.seat+' видно: '+g.userData.lm.n+'. Пасхалка!');
+    }
+    if(!on&&d>700)g.userData.seen=false;
+  });
+}
+function showLm(l){
+  const c=document.getElementById('lmCard');
+  c.innerHTML='<b>'+l.n+'</b><div class="lc">'+l.c+'</div><p>'+l.t+'</p><button onclick="this.parentNode.style.display=\'none\'">Закрыть</button>';c.style.display='block';
+}
+function pickLm(e){
+  const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),camera);
+  const hit=rc.intersectObjects(lmObjs.filter(g=>g.visible),true)[0];
+  if(hit){let o=hit.object;while(o&&!o.userData.lm)o=o.parent;if(o){showLm(o.userData.lm);return}}
+  if(trainGroup&&rc.intersectObjects([trainGroup],true)[0])trainHorn();
+}
+(function(){let dn=null;window.addEventListener('load',()=>{const el=renderer.domElement;
+  el.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY]});
+  el.addEventListener('pointerup',e=>{if(dn&&Math.hypot(e.clientX-dn[0],e.clientY-dn[1])<6)pickLm(e);dn=null})})})();
+
+/* ================= СОСТАВ ================= */
+let trainModel=null;
+function buildTrain(){
+  const r=ROUTES[state.route];trainGroup=new THREE.Group();
+  if(trainModel){
+    const m=new THREE.Group(),inner=trainModel.clone();   // inner уже отцентрирован, вращаем и масштабируем обёртку
+    m.add(inner);m.rotation.y=-Math.PI/2;m.scale.setScalar(MODEL_SCALE);      // модель вдоль X -> сцена вдоль Z
+    m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+    trainGroup.add(m);
+  }else{
+    // фолбэк: примитивный состав, если модель не загрузилась
+    const total=r.cars*(CAR_LEN+CAR_GAP);
+    for(let i=0;i<r.cars;i++){const car=makeCar(i+1);car.position.z=-total/2+i*(CAR_LEN+CAR_GAP)+CAR_LEN/2;trainGroup.add(car);carMeshes.push(car);}
+  }
+  scene.add(trainGroup);
+  updateCarHighlights();
+  if(!trainModel)loadTrainModel();
+}
+function loadTrainModel(){
+  const loader=new THREE.OBJLoader();
+  loader.load('lastochka.obj',obj=>{
+    // раскраска по геометрии (mtl не приложен): белый корпус, красные полосы, тёмные стёкла, серая крыша
+    const white=0xf2f5f8, red=0xd52b1e, dark=0x1c2330, roof=0x9aa4b2, grey=0x4a5563;
+    obj.traverse(o=>{
+      if(!o.isMesh)return;
+      const pos=o.geometry.attributes.position;
+      if(pos.count<3){o.material=new THREE.MeshStandardMaterial({color:white,roughness:.5,metalness:.1});return;}
+      // проходим по треугольникам, крася по центроиду
+      const colors=new Float32Array(pos.count*3);
+      for(let i=0;i<pos.count;i+=3){
+        let y=0,x=0,z=0;
+        for(let k=0;k<3;k++){y+=pos.getY(i+k);x+=pos.getX(i+k);z+=pos.getZ(i+k);}
+        y/=3;x/=3;z/=3;
+        let col=white;
+        const isEnd=Math.abs(z)>2.6;      // торцы/лоб
+        const isFront=Math.abs(x-25)>36;      // носовая часть
+        if(y<0.9)col=grey;                 // тележки/низ
+        else if(y>4.6)col=roof;            // крыша
+        else if((y>=1.9&&y<=2.7&&Math.abs(x-25)<36))col=red; // красная полоса по борту
+        else if((isEnd&&y>1.6&&y<3.4)||(isFront&&y>2.8&&y<4.4))col=dark; // стёкла лоб/торцы
+        else if(y>3.7&&Math.abs(z)<2.2)col=dark; // окна
+        const c=new THREE.Color(col);
+        for(let k=0;k<3;k++){colors[(i+k)*3]=c.r;colors[(i+k)*3+1]=c.g;colors[(i+k)*3+2]=c.b;}
+      }
+      o.geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+      o.material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:.15});
+      o.castShadow=true;o.receiveShadow=true;
+    });
+    trainModel=obj;
+    // центрируем модель: центр бокса в (0,0,0), низ на y=0 (иначе поезд смещён с пути)
+    {
+      const box=new THREE.Box3().setFromObject(trainModel);
+      const c=box.getCenter(new THREE.Vector3());
+      trainModel.position.set(-c.x,-box.min.y,-c.z);
+    }
+    if(trainGroup){scene.remove(trainGroup);trainGroup=null;carMeshes=[];}
+    buildTrain();
+  },undefined,err=>{console.warn('Модель не загрузилась:',err)});
+}
+function makeCar(num){
+  const g=new THREE.Group();
+  const m=(col,rough)=>new THREE.MeshStandardMaterial({color:col,roughness:rough??.5,metalness:.05});
+  const body=new THREE.Mesh(new THREE.BoxGeometry(CAR_W,CAR_H,CAR_LEN),m(C.body,.55));body.position.y=CAR_H/2;g.add(body);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(CAR_W*0.92,0.5,CAR_LEN*0.95),m(C.roof,.5));roof.position.y=CAR_H+0.25;g.add(roof);
+  const strip=new THREE.Mesh(new THREE.BoxGeometry(CAR_W+0.06,0.7,CAR_LEN+0.06),m(C.strip,.4));strip.position.y=CAR_H*0.52;g.add(strip);
+  // окна (светятся ночью)
+  const winMat=m(0x14202e,0.8);
+  for(let i=-4;i<=4;i++){
+    if(i===0)continue;
+    const z=i*1.35;
+    for(const sx of [1,-1]){
+      const win=new THREE.Mesh(new THREE.BoxGeometry(0.12,1.3,1.6),winMat);
+      win.position.set(sx*(CAR_W/2+0.06),CAR_H*0.55,z);g.add(win);
+    }
+  }
+  // номер
+  const cv=document.createElement('canvas');cv.width=256;cv.height=128;
+  const c=cv.getContext('2d');c.fillStyle='#ffcc00';rounded(c,22,14,150,100,18);c.fill();
+  c.fillStyle='#111';c.font='bold 70px Segoe UI';c.fillText(String(num),46,90);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true}));
+  sp.scale.set(3.4,1.7,1);sp.position.set(0,CAR_H-0.3,CAR_LEN/2+0.8);g.add(sp);
+  g.userData.car=num;g.userData.windows=[];
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+  return g;
+}
+function seatLocal(num,seatNo){
+  const r=ROUTES[state.route];
+  if(r.carType==="coupe"){ // 36 мест, 9 купе, arranged по 4
+    const comp=Math.ceil(seatNo/4),inC=((seatNo-1)%4)+1;
+    const side=inC<=2?1:-1,isUpper=(inC===1||inC===3);
+    let z;const row=Math.ceil(comp/2);
+    z=6.5-row*2.1+(comp%2===0?0.5:-0.5);
+    return {x:side*1.25,y:isUpper?RIGHTY(4.4):1.9,z};
+  }else{ // 54 плацкарт
+    const idx=seatNo-1,side=idx%2===0?1:-1,isUpper=Math.floor(idx/2)%2===0;
+    const z=(idx/4-6.5)*2.1;
+    return {x:side*1.3,y:isUpper?RIGHTY(4.6):2.0,z};
+  }
+}
+function RIGHTY(y){return y}
+function addSeatMarker(){
+  carMeshes.forEach(c=>{if(c.userData.seatMarker){c.remove(c.userData.seatMarker);c.userData.seatMarker=null}});
+  if(!state.seat)return;
+  const car=carMeshes.find(c=>c.userData.car===state.car);if(!car)return;
+  const s=seatLocal(state.car,state.seat);
+  const m=new THREE.Mesh(new THREE.SphereGeometry(0.8,24,24),new THREE.MeshStandardMaterial({color:C.gold,emissive:C.gold,emissiveIntensity:1.3}));
+  m.position.set(s.x,Math.max(s.y,0.6),s.z);
+  car.add(m);car.userData.seatMarker=m;
+}
+function updateCarHighlights(){
+  carMeshes.forEach(c=>{
+    const sel=c.userData.car===state.car;
+    if(sel&&!c.userData.frame){
+      const frame=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(CAR_W+0.3,CAR_H+0.6,CAR_LEN+0.4)),
+        new THREE.LineBasicMaterial({color:C.gold,transparent:true,opacity:0}));
+      frame.position.y=CAR_H/2;c.add(frame);c.userData.frame=frame;
+    }
+    if(c.userData.frame)c.userData.frame.material.opacity=sel?0.85:0;
+  });
+  addSeatMarker();
+}
+
+/* ================= ПОГОДА ================= */
+function clearWeather(){if(snowP){scene.remove(snowP);snowP=null}if(rainP){scene.remove(rainP);rainP=null};
+  // удалить капли
+  scene.children.slice().forEach(o=>{if(o.userData&&o.userData.isRain){scene.remove(o)}});
+}
+function setMap(m){
+  state.mapMode=m;store.set('map',m);
+  MAP_MODE=(m==='night')?'night':(m==='sat')?'sat':'scheme';
+  document.querySelectorAll('#mapRow button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  applyEnv(m==='night',true);
+}
+function setWeather(w){
+  clearWeather();state.weather=w;store.set('weather',w);
+  if(w==="snow")makeSnow();
+  if(w==="rain")makeRain();
+  document.querySelectorAll('#weatherRow button').forEach(b=>b.classList.toggle('on',b.dataset.w===w));
+}
+function clockMin(){const [h,m]=ROUTES[state.route].dep.split(':').map(Number);return (h*60+m+sim.t)%1440}
+function clockNight(){const h=clockMin()/60;return h<6.5||h>=21}
+function applyEnv(night,force){
+  const changed=(state.night!==night)||force;
+  state.night=night;
+  const bg=night?0x070b12:0xe6ebf1;
+  scene.background=new THREE.Color(bg);scene.fog=null;
+  if(sun){sun.intensity=night?0.42:1.15;sun.color.setHex(night?0x9fb4dc:0xffffff);}
+  if(hemi){hemi.intensity=night?0.50:0.85;hemi.color.setHex(night?0x3a4a66:0xdfe9f5);}
+  tileTint=0xffffff;                                // настоящие тёмные тайлы Яндекса, без тонировки
+  if(ground&&ground.material)ground.material.color.setHex(night?0x18202c:0xdde3ea);
+  tiles.forEach(m=>m.material.color.setHex(tileTint));
+  baseTiles.forEach(m=>m.material.color.setHex(tileTint));
+  setStarsVisible(night);
+  document.body.classList.toggle('night',night);
+  // сменился день/ночь — перезагружаем слой карты (theme=dark у Яндекса)
+  if(changed){try{clearTiles();updateTiles()}catch(e){}}
+  refreshWindows();
+}
+function hhmm(r,i){const [h,m]=r.dep.split(':').map(Number);const x=(h*60+m+r.t[i]+(r.delay||0))%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')}
+function fmt(m){m=Math.max(0,Math.round(m));return Math.floor(m/60)+' ч '+String(m%60).padStart(2,'0')+' м'}
+/* стоянка на станции: у составных маршрутов между поездами бывает долгая пересадка */
+function dwellAt(r,i){ if(r&&r.dwell&&r.dwell[i]!=null) return r.dwell[i]; return DWELL; }
+/* позиция поезда = функция времени по расписанию (разгон/торможение + стоянки) */
+function schedPos(r,t){
+  t=Math.max(0,t);const n=r.stations.length,T=r.t;
+  for(let i=0;i<n-1;i++){
+    const L=i?T[i]+dwellAt(r,i):0,A=T[i+1];
+    if(i&&t>=T[i]&&t<L)return{d:stationD[i],stand:true,at:i,next:i+1,eta:A-t,left:L-t};
+    if(t>=L&&t<A){const u=(t-L)/(A-L),k=u*u*(3-2*u);return{d:stationD[i]+(stationD[i+1]-stationD[i])*k,stand:false,at:i,next:i+1,eta:A-t}}
+  }
+  return{d:stationD[n-1],stand:true,at:n-1,next:n-1,eta:0,end:true};
+}
+function updateStatus(r,sp){
+  const st=sp.end?'Прибыл · '+r.stations[sp.at]:sp.stand?'Стоянка · '+r.stations[sp.at]+' · ещё '+Math.ceil(sp.left)+' мин':'Следующая: '+r.stations[sp.next]+' · через '+fmt(sp.eta);
+  document.getElementById('hudStation').innerHTML='<b>'+st+'</b>';
+  const m=Math.floor(clockMin());
+  document.getElementById('hudClock').innerHTML='🕒 <b>'+String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')+'</b> · '+(r.delay?'опаздывает на '+r.delay+' мин':'по расписанию');
+  const el=document.getElementById('etaExit');
+  if(el){const e=r.t[state.exit]-(sim.t-(r.delay||0));el.textContent=e>0?fmt(e):'прибыли'}
+}
+function makeRain(){
+  const n=1400,a=[];
+  for(let i=0;i<n;i++){a.push(trainGroup.position.x+rand(-250,350),trainGroup.position.y+rand(0,80),trainGroup.position.z+rand(-80,80));}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));
+  rainP=new THREE.Points(g,new THREE.PointsMaterial({color:0x9fc3e8,size:1.2,transparent:true,opacity:.5}));
+  rainP.userData.isRain=true;scene.add(rainP);
+}
+function makeSnow(){
+  const n=1300,a=[];
+  for(let i=0;i<n;i++){a.push(rand(-400,400),rand(0,300),rand(-400,400));}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));
+  snowP=new THREE.Points(g,new THREE.PointsMaterial({color:0xeef4fb,size:2.2,transparent:true,opacity:.85}));
+  scene.add(snowP);
+}
+function weatherTick(dt){
+  if(snowP){
+    const p=snowP.geometry.attributes.position.array;
+    for(let i=1;i<p.length;i+=3){p[i]-=dt*20;if(p[i]<0)p[i]=300;}
+    snowP.geometry.attributes.position.needsUpdate=true;
+  }
+  if(rainP){
+    const p=rainP.geometry.attributes.position.array;
+    for(let i=1;i<p.length;i+=3){p[i]-=dt*90;if(p[i]<0)p[i]=90;}
+    rainP.geometry.attributes.position.needsUpdate=true;
+  }
+}
+/* свет в окнах в зависимости от ночи */
+function refreshWindows(){
+  carMeshes.forEach(c=>{
+    c.traverse(o=>{
+      if(o.isMesh && (o.geometry.type==="BoxGeometry"&&o.geometry.parameters&&Math.abs(o.geometry.parameters.depth-1.6)<.01)){
+        if(state.night){o.material=new THREE.MeshStandardMaterial({color:0xffca6b,emissive:0xffa53a,emissiveIntensity:2.2});}
+        else{o.material=new THREE.MeshStandardMaterial({color:0x14202e,roughness:.8});}
+      }
+    });
+  });
+}
+
+/* ================= ГОЛОС ================= */
+let voiceTimer=null;
+function announce(t){if(state.voice&&'speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.rate=.95;speechSynthesis.speak(u)}const el=document.getElementById('voiceText');el.textContent=t;el.classList.add('show');clearTimeout(voiceTimer);voiceTimer=setTimeout(()=>el.classList.remove('show'),5200);}
+function triggerAnnounce(r,sp){
+  const say=(k,t)=>{if(!announced.has(k)){announced.add(k);announce(t)}};
+  if(sp.end){say('end','Поезд прибыл на конечную станцию '+r.stations[sp.at]+'. Спасибо, что выбрали нас!');return}
+  if(sp.stand){const dw=dwellAt(r,sp.at);say('st'+sp.at,'Станция '+r.stations[sp.at]+'. '+(dw>=60?'Стоянка '+fmt(dw)+'.':'Стоянка '+dw+' мин.'));}
+  else if(sp.eta<=15)say('ap'+sp.next,sp.next===state.exit?'Начинаем подъезд к вашей станции — '+r.stations[sp.next]+'. Пора идти к выходу.':'Уважаемые пассажиры! Следующая станция — '+r.stations[sp.next]+'. Просьба подготовить билеты и багаж.');
+}
+
+/* ================= КАМЕРЫ ================= */
+let driverFollow=false;
+/* ================= UI ================= */
+function restoreSettings(){
+  const m=store.get('map');if(m&&['scheme','sat','night'].includes(m))state.mapMode=m;
+  const w=store.get('weather');if(w&&['clear','rain','snow'].includes(w))state.weather=w;
+  const s=store.get('speed');if(s!==null){const el=document.getElementById('speed');el.value=s;anim.speed=Math.round(Math.pow(10,+s));document.getElementById('speedVal').textContent=anim.speed+'×';}
+  const v=store.get('voice');if(v==='1'){state.voice=true;document.getElementById('voiceBtn').classList.add('active');}
+}
+function escHtml(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+/* ===== связка с экраном покупки билетов ===== */
+function openBooking(){
+  if(!window.BookingUI){announce('Экран билетов не загрузился');return;}
+  BookingUI.setRideActive(!!state.rideStarted);
+  BookingUI.open({resume:true});
+}
+function makeWindowTeaser(route,seat){
+  if(!seat)return null;
+  if(!seat.window)return {name:'звёзды и встречные огни',station:null,upper:true};
+  const names=[];
+  route.stations.forEach(st=>{(LM[st]||[]).forEach(l=>names.push({name:l.n,station:st}))});
+  if(!names.length)return null;
+  return names[(seat.n+route.stations.length)%names.length];
+}
+function startRide(payload){
+  if(!payload||!payload.train){openBooking();return;}
+  let route;
+  try{route=TrainData.buildRideRoute(payload.train,payload.classKey);}
+  catch(err){console.error('Не удалось построить маршрут',err);announce('Не удалось построить маршрут поезда');openBooking();return;}
+  route.carNo=payload.carNo;route.seatNo=payload.seatNo;route.seatInfo=payload.seat;route.classKey=payload.classKey;
+  route.passengers=payload.passengers||1;route.total=payload.total||0;
+  route.dateLabel=payload.date?TrainData.fmtDateShort(payload.date):'';
+  route.bookingTrain=payload.train;route.bookingOffer=payload.offer;route.bookingDate=payload.date;
+  route.windowTeaser=makeWindowTeaser(route,payload.seat);
+  ROUTES.length=0;ROUTES.push(route);
+  state.route=0;
+  state.rideStarted=true;state.ridePayload=payload;
+  state.car=payload.carNo;state.seat=payload.seatNo;state.seatInfo=payload.seat;state.windowSeen={};
+  document.body.classList.remove('no-ride');
+  if(window.BookingUI)BookingUI.setRideActive(true);
+  loadRoute(state.route);
+  anim.paused=false;
+  setTimeout(()=>{try{resetCam()}catch(err){}},90);
+  
+  announce('Поезд '+route.id+'. Вагон №'+payload.carNo+', место №'+payload.seatNo+'. Приятной поездки!');
+}
+function openRideSeatMap(){
+  if(!state.ridePayload||!window.SeatMap){announce('Схема вагона пока недоступна');return;}
+  const p=state.ridePayload,train=p.train,offer=p.offer;
+  let cars;try{cars=TrainData.getCars(train,p.classKey);}catch(err){console.error(err);return;}
+  const wasPaused=anim.paused;anim.paused=true;
+  const finish=()=>{anim.paused=wasPaused;};
+  try{
+    SeatMap.open({
+      train:{uid:train.uid,number:train.number,name:train.name,from:train.from,to:train.to,
+        dateLabel:routeDateLabel(),classLabel:offer.label,note:train.note,cars:cars},
+      carNo:state.car,seatNo:state.seat,passengers:p.passengers||1,
+      foundEggs:window.BookingUI?BookingUI.getFoundEggs().length:0,
+      onConfirm:sel=>{
+        finish();
+        if(!sel||!sel.seat)return;
+        state.car=sel.carNo;state.seat=sel.seatNo;state.seatInfo=sel.seat;
+        p.seat=sel.seat;p.carNo=sel.carNo;p.seatNo=sel.seatNo;p.total=sel.total;
+        const r=ROUTES[state.route];if(r){r.carNo=sel.carNo;r.seatNo=sel.seatNo;r.seatInfo=sel.seat;r.total=sel.total;}
+        if(sel.seat.egg&&window.BookingUI&&BookingUI.registerEgg&&BookingUI.registerEgg(sel.seat.egg)){
+          announce('Пасхалка: '+sel.seat.egg.title+' — '+sel.seat.egg.text);
+        }
+        updateUI();addSeatMarker();updateCarHighlights();
+        announce('Новое место №'+sel.seatNo+', вагон №'+sel.carNo+'. '+sel.seat.label+'.');
+      },
+      onClose:finish
+    });
+  }catch(err){finish();console.error(err);}
+}
+function routeDateLabel(){
+  const r=ROUTES[state.route];
+  return r&&r.dateLabel?r.dateLabel:TrainData.fmtDateShort(TrainData.todayISO());
+}
+
+function buildUI(){
+  const mBtn=document.getElementById('menuBtn'), mBox=document.getElementById('rideMenu');
+  const closeMenu=()=>{mBox.classList.remove('open');mBtn.setAttribute('aria-expanded','false')};
+  mBtn.addEventListener('click',()=>{const open=mBox.classList.toggle('open');mBtn.setAttribute('aria-expanded',open?'true':'false')});
+  document.addEventListener('click',e=>{if(!mBox.contains(e.target)&&!mBtn.contains(e.target))closeMenu()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+  document.getElementById('changeTrain').addEventListener('click',()=>{closeMenu();openBooking()});
+  document.getElementById('seatMapBtn').addEventListener('click',()=>{closeMenu();openRideSeatMap()});
+  document.getElementById('exitSel').addEventListener('change',e=>{state.exit=+e.target.value;announced.delete('ap'+state.exit)});
+  document.getElementById('progressbar').addEventListener('click',e=>{const b=e.currentTarget.getBoundingClientRect(),r=ROUTES[state.route];if(!r)return;sim.t=(e.clientX-b.left)/b.width*r.durMin+(r.delay||0);announced.clear()});
+  document.getElementById('mapRow').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMap(b.dataset.m)});
+  document.getElementById('weatherRow').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setWeather(b.dataset.w)});
+  document.getElementById('speed').addEventListener('input',e=>{anim.speed=Math.round(Math.pow(10,+e.target.value));document.getElementById('speedVal').textContent=anim.speed+'×';store.set('speed',e.target.value)});
+  document.getElementById('voiceBtn').addEventListener('click',()=>{state.voice=!state.voice;document.getElementById('voiceBtn').classList.toggle('active',state.voice);store.set('voice',state.voice?'1':'0');announce(state.voice?"Проводница на связи. Приятной поездки!":"Голос проводницы выключен.")});
+  document.getElementById('fly').addEventListener('click',()=>{closeMenu();if(!state.seat){announce("Сначала выберите место в схеме вагона.");return}flyToSeat()});
+  document.getElementById('zIn').addEventListener('click',()=>zoomCam(1.35));
+  document.getElementById('zOut').addEventListener('click',()=>zoomCam(1/1.35));
+  document.getElementById('zReset').addEventListener('click',resetCam);
+  window.addEventListener('keydown',e=>{if(document.body.classList.contains('no-ride'))return;if(e.code==='Space'){anim.paused=!anim.paused;e.preventDefault()}});
+}
+
+function loadRoute(idx){
+  state.route=idx;const r=ROUTES[idx];if(!r)return;
+  state.exit=r.stations.length-1;nextStationIdx=0;anim.d=0;sim.t=0;announced.clear();
+  const ex=document.getElementById('exitSel');ex.innerHTML='';
+  r.stations.forEach((n,i)=>{if(i){const o=document.createElement('option');o.value=i;o.textContent=n+' · '+hhmm(r,i);ex.appendChild(o)}});ex.value=state.exit;
+  const tb=document.getElementById('tbRoute');if(tb)tb.textContent=r.id+' · '+r.from+' → '+r.to;
+  rebuildWorld(r);
+  updateUI();setMap(state.mapMode);setWeather(state.weather);
+  addSeatMarker();updateCarHighlights();
+  try{resetCam()}catch(err){}
+}
+function updateUI(){
+  const r=ROUTES[state.route];if(!r)return;
+  const seat=state.seatInfo;
+  const seatLine=state.seat?(('№'+state.seat)+(seat?' · '+escHtml(seat.label):'')):'— не выбрано';
+  const priceLine=r.total?TrainData.money(r.total)+' <small>· '+r.passengers+' '+TrainData.plural(r.passengers,['пассажир','пассажира','пассажиров'])+'</small>':'—';
+  const transferLine=(r.transfers&&r.transfers.length)?'<div class="stat"><span>Пересадка</span><b>'+r.transfers.map(t=>escHtml(t.cityName)+' · '+TrainData.fmtDuration(t.waitMin)).join('<br>')+'</b></div>':'';
+  const teaser=r.windowTeaser?'<div class="ride-teaser"><span class="rt-ic">'+(r.windowTeaser.upper?'✨':'🪟')+'</span><span>'+(r.windowTeaser.upper
+    ?'<b>С верхней полки</b> видно звёзды и встречные огни. Ночная пасхалка — смотрите в окно между станциями.'
+    :'<b>Из окна места №'+state.seat+'</b> '+escHtml(r.windowTeaser.name)+'. Смотрите в окно — эта пасхалка найдётся в пути.')+'</span></div>':'';
+  document.getElementById('hudRoute').textContent=r.id+' · '+r.from+' → '+r.to;
+  document.getElementById('progFrom').textContent=r.id+' · '+r.from;
+  document.getElementById('progTo').textContent=r.to;
+  document.getElementById('readout').innerHTML=
+    '<div class="stat"><span>Поезд</span><b>'+escHtml(r.id)+' «'+escHtml(r.name)+'»</b></div>'+
+    '<div class="stat"><span>Маршрут</span><b>'+escHtml(r.from)+' → '+escHtml(r.to)+'</b><small> '+escHtml(r.dateLabel||'')+'</small></div>'+
+    '<div class="stat"><span>Вагон / место</span><b>№'+state.car+' · '+seatLine+'</b></div>'+
+    '<div class="stat"><span>Билет</span><b>'+priceLine+'</b></div>'+
+    '<div class="stat"><span>До выхода</span><b id="etaExit">—</b></div>'+
+    transferLine+teaser;
+  document.getElementById('fly').textContent=state.seat?('Вернуться к месту №'+state.seat):'Вернуться к поезду';
+  document.getElementById('seatMapBtn').textContent=state.seat?('Схема вагона · место №'+state.seat):'Выбрать место';
+}
+function flyToSeat(){
+  if(!trainGroup)return;
+  const center=trainGroup.position.clone();
+  flight={from:camera.position.clone(),target:center.clone().add(new THREE.Vector3(0,42,60)),look:center.clone().add(new THREE.Vector3(0,0,20)),t:1};
+  driverFollow=false;
+  if(state.seat)announce('Место №'+state.seat+'. '+(state.seatInfo?state.seatInfo.label:''));
+}
+
+/* приближение/отдаление к центру и сброс камеры */
+function zoomCam(f){
+  const dir=new THREE.Vector3().subVectors(camera.position,controls.target);
+  if(dir.length()<8&&f<1)return;
+  dir.multiplyScalar(f);
+  camera.position.copy(controls.target).add(dir);
+  controls.update();
+}
+function resetCam(){
+  driverFollow=false;
+  if(trainGroup){
+    /* поезд чуть выше центра экрана: нижняя шторка с билетом не должна его прятать */
+    camera.position.copy(trainGroup.position).add(new THREE.Vector3(0,56,21));
+    controls.target.copy(trainGroup.position).add(new THREE.Vector3(0,0,12));
+    controls.update();
+    try{updateTiles()}catch(e){}
+  }
+}
+
+/* ================= АНИМАЦИЯ ================= */
+let clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  const r=ROUTES[state.route];
+  if(trainGroup&&track&&r){
+    if(!anim.paused){sim.t+=dt*anim.speed/60;if(sim.t>r.durMin+(r.delay||0)+5){sim.t=0;announced.clear()}}
+    const sp=schedPos(r,sim.t-(r.delay||0));anim.d=sp.d;
+    const pt=track.pointAt(Math.min(anim.d,track.length-0.05));
+    const sc=pt.pos;
+    const a=Math.atan2(pt.dir[0],pt.dir[1]);
+    trainGroup.position.set(sc[0],0,sc[1]);
+    // плавный поворот без «перескока» угла через -PI/PI
+    let da=a-trainGroup.rotation.y;while(da>Math.PI)da-=Math.PI*2;while(da<-Math.PI)da+=Math.PI*2;
+    trainGroup.rotation.y+=da*Math.min(1,dt*4);
+    // лёгкий наклон в поворотах: чем быстрее меняется курс, тем больше крен
+    const kren=THREE.MathUtils.clamp(da/dt*-0.12,-0.18,0.18);
+    trainGroup.rotation.z+=(kren-trainGroup.rotation.z)*Math.min(1,dt*4);
+    // масштаб модели по дистанции: издалека поезд остаётся заметным, вблизи — реального размера
+    if(trainGroup.children.length){
+      const camH=camera.position.distanceTo(controls.target);
+      const visScale=Math.max(1,Math.min(60,0.055*1.85*camH/22));
+      trainGroup.children.forEach(ch=>ch.scale.setScalar(MODEL_SCALE*visScale));
+    }
+    state.pos=anim.d/track.length;
+    document.getElementById('progressfill').style.width=Math.min(100,Math.max(0,(sim.t-(r.delay||0))/r.durMin*100))+'%';
+    updateStatus(r,sp);
+    if(state.voice)triggerAnnounce(r,sp);
+  }
+  controls.update();
+  if(flight){
+    flight.t=Math.max(0,flight.t-0.025);
+    const k=1-Math.pow(1-flight.t,3);
+    camera.position.lerpVectors(flight.from,flight.target,k);
+    controls.target.lerp(flight.look,k);
+    if(flight.t<=0)flight=null;
+  }
+  carMeshes.forEach(c=>{if(c.userData.frame&&c.userData.frame.material.opacity>0)c.userData.frame.position.y=CAR_H/2+Math.sin(Date.now()/400)*0.3;});
+  weatherTick(dt);lmTick(dt);drawMini(dt);confettiTick(dt);tileTimer+=dt;if(tileTimer>1.5){tileTimer=0;updateTiles()}
+  renderer.render(scene,camera);
+}
+
+/* ===== мини-карта России (тайлы CARTO dark, z4: долгота 0–180°, снизу вверх по Меркатору) ===== */
+const MZ=4,MW=880,MH=440,mctx=document.getElementById('mini').getContext('2d'),mbase=document.createElement('canvas');
+mbase.width=MW;mbase.height=MH;let miniT=0;
+const mp=(lng,my)=>[lng/180*MW,(135-my)/90*MH];
+(function(){const c=mbase.getContext('2d');c.fillStyle='#eef1f4';c.fillRect(0,0,MW,MH);c.strokeStyle='rgba(0,0,0,.05)';
+  for(let g=20;g<180;g+=20){const x=g/180*MW;c.beginPath();c.moveTo(x,0);c.lineTo(x,MH);c.stroke()}
+  for(let y=0;y<4;y++)for(let x=0;x<8;x++){const im=new Image();im.onload=()=>c.drawImage(im,x*110,y*110,110,110);
+    im.src='https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/'+MZ+'/'+(2+y)+'/'+(8+x)}})();
+function drawMini(dt){
+  miniT+=dt;if(miniT<.1)return;miniT=0;if(!trainGroup||!track)return;
+  const r=ROUTES[state.route],o=r.path[0],c=mctx;c.drawImage(mbase,0,0);c.lineJoin='round';c.lineCap='round';
+  CORRIDOR_ROUTES.forEach((q)=>{if(!q.path)return;c.beginPath();q.path.forEach((p,j)=>{const m=mp(p[1],mY(p[0]));j?c.lineTo(m[0],m[1]):c.moveTo(m[0],m[1])});c.strokeStyle='rgba(120,130,145,.3)';c.lineWidth=2;c.stroke()});
+  const pts=track.pts.map(p=>mp(p[0]/SCALE+o[1],-p[1]/SCALE+mY(o[0])));
+  let idx=1;while(idx<track.cum.length-1&&track.cum[idx]<anim.d)idx++;
+  c.lineWidth=4;c.beginPath();pts.forEach((m,j)=>j?c.lineTo(m[0],m[1]):c.moveTo(m[0],m[1]));c.strokeStyle='#c4ccd8';c.stroke();
+  c.beginPath();for(let j=0;j<=idx;j++)j?c.lineTo(pts[j][0],pts[j][1]):c.moveTo(pts[0][0],pts[0][1]);c.strokeStyle='#111';c.stroke();
+  c.font='bold 22px Segoe UI';c.lineWidth=5;c.strokeStyle='rgba(255,255,255,.95)';
+  r.si.forEach((k,i)=>{const p=r.path[k],m=mp(p[1],mY(p[0]));c.beginPath();c.arc(m[0],m[1],5,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=2.5;c.strokeStyle='#111';c.stroke();c.lineWidth=5;c.strokeStyle='rgba(255,255,255,.95)';
+    if(i===0||i===r.si.length-1){c.strokeText(r.stations[i],m[0]+10,m[1]-8);c.fillStyle='#111';c.fillText(r.stations[i],m[0]+10,m[1]-8)}});
+  const tp=mp(trainGroup.position.x/SCALE+o[1],-trainGroup.position.z/SCALE+mY(o[0]));
+  c.beginPath();c.arc(tp[0],tp[1],11+3*Math.sin(Date.now()/250),0,7);c.fillStyle='rgba(255,204,0,.4)';c.fill();
+  c.beginPath();c.arc(tp[0],tp[1],6.5,0,7);c.fillStyle='#ffcc00';c.fill();c.lineWidth=2.5;c.strokeStyle='#111';c.stroke();
+  c.font='bold 22px Segoe UI';c.fillStyle='#7a828e';c.fillText('Россия · '+r.id+' '+r.from+' → '+r.to,14,30);
+}
+
+/* ================= ПАСХАЛКИ ================= */
+let hornCtx=null;
+function trainHorn(){
+  try{
+    hornCtx=hornCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const ctx=hornCtx,t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sawtooth';o.frequency.setValueAtTime(311,t);o.frequency.setValueAtTime(233,t+0.4);
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.25,t+0.06);g.gain.exponentialRampToValueAtTime(0.0001,t+1);
+    o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+1.1);
+  }catch(e){}
+  announce('Ту-ту! 🚂');
+}
+function confetti(silent){
+  if(!scene)return;
+  const g=new THREE.Group();const cols=[0xffc300,0xff5252,0x40c4ff,0x69f0ae,0xff9d00,0xe040fb];
+  const base=trainGroup?trainGroup.position:new THREE.Vector3(0,0,0);
+  for(let i=0;i<90;i++){
+    const m=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.6,1.6),new THREE.MeshBasicMaterial({color:cols[i%cols.length]}));
+    m.position.set(base.x+rand(-120,120),rand(25,85),base.z+rand(-120,120));
+    m.userData.vy=rand(-2,1);m.userData.vr=rand(-0.35,0.35);g.add(m);
+  }
+  g.userData.life=4;scene.add(g);
+  if(!scene.userData.confetti)scene.userData.confetti=[];
+  scene.userData.confetti.push(g);
+  if(!silent)announce('Пасхалка найдена! 🎉');
+}
+function confettiTick(dt){
+  if(!scene||!scene.userData.confetti)return;
+  scene.userData.confetti=scene.userData.confetti.filter(g=>{
+    g.userData.life-=dt;
+    if(g.userData.life<=0){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});return false;}
+    g.children.forEach(m=>{m.position.y+=m.userData.vy;m.rotation.x+=m.userData.vr;m.rotation.y+=m.userData.vr;if(m.position.y<0)m.position.y=85;});
+    return true;
+  });
+}
+let secretBuf='';
+window.addEventListener('keydown',e=>{
+  if(e.key&&e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    secretBuf=(secretBuf+e.key.toLowerCase()).slice(-4);
+    if(secretBuf==='туту'||secretBuf==='tutu'){secretBuf='';confetti();}
+  }
+});
+/* ================= START ================= */
+function fatal(msg){
+  document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#0b0e14;color:#fff;text-align:center;padding:30px;font-size:16px;line-height:1.7">'+msg+'</div>');
+}
+function webglOK(){
+  try{const c=document.createElement('canvas');return !!(window.WebGLRenderingContext&&(c.getContext('webgl')||c.getContext('experimental-webgl')))}catch(e){return false}
+}
+if(!webglOK()){fatal('Ваш браузер не поддерживает WebGL.<br>Обновите браузер или включите аппаратное ускорение.');}
+else{
+  initScene();
+  (async function(){
+    let routesData=null;
+    try{const c=await (await fetch('/config')).json();ELLIPSOID=!!c.ellipsoid;if(c.tiles)TILE_TPL=c.tiles;if(c.tilesDark)TPL_DARK=c.tilesDark;if(c.tilesSat)TPL_SAT=c.tilesSat;document.getElementById('attr').innerHTML='<a href="'+c.link+'" target="_blank" rel="noopener" style="color:inherit;pointer-events:auto">'+c.attribution+'</a>'}catch(e){console.warn('/config нет — запусти python server.py')}
+    try{
+      routesData=await (await fetch('routes.json')).json();
+      const bySi=(a)=>JSON.stringify(a);
+      CORRIDOR_ROUTES.forEach(r=>{
+        const src=routesData[r.id]||Object.values(routesData).find(q=>q.si&&bySi(q.si)===bySi(r.si));
+        if(src&&src.path)r.path=src.path;
+      });
+      if(CORRIDOR_ROUTES.some(r=>!r.path))console.warn('Нет пути из routes.json для:',CORRIDOR_ROUTES.filter(r=>!r.path).map(r=>r.id));
+    }catch(e){console.warn('routes.json не загружен:',e.message)}
+    if(CORRIDOR_ROUTES.some(r=>!r.path)){fatal('Не загрузился routes.json.<br>Запусти <b>python server.py</b> и открой <b>http://localhost:8000</b><br>(с file:// браузер блокирует загрузку файлов)');return}
+    try{ TrainData.init({routes:routesData}); }
+    catch(e){ console.error('TrainData.init не удался',e); fatal('Не загрузился модуль расписания (shared/train-data.js).'); return; }
+    restoreSettings();
+    buildUI();
+    if(window.BookingUI){
+      BookingUI.init({
+        onStartRide: startRide,
+        onOpen: ()=>{ if(state.rideStarted) anim.paused=true; },
+        onClose: ()=>{ anim.paused=false; },
+        onReturnToRide: ()=>{ anim.paused=false; }
+      });
+      BookingUI.open();
+    }else{
+      fatal('Не загрузился экран покупки билетов (shared/booking.js).<br>Проверьте, что файлы shared/ отдаются сервером.');
+    }
+  })();
+}
+</script>
+</body>
+</html>
