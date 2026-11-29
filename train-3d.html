@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>В Пути — поезд на карте в реальном времени</title>
+<title>В Пути — билеты и виртуальные поездки</title>
 <meta name="description" content="В Пути — поезд на карте в реальном времени: следите за движением по маршруту, выбирайте вагон и место, слушайте объявления проводницы." />
 <meta name="theme-color" content="#0a1120" />
 <meta http-equiv="Cache-Control" content="no-store" />
 <meta property="og:title" content="В Пути — поезд на карте" />
 <meta property="og:description" content="Поезд на карте в реальном времени по расписанию РЖД. 3D-визуализация маршрута." />
 <meta property="og:type" content="website" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffc300'/%3E%3Ctext x='32' y='45' font-family='Arial' font-size='34' font-weight='800' text-anchor='middle' fill='%23121008'%3E%D0%92%3C/text%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2320372d'/%3E%3Ctext x='32' y='45' font-family='Arial' font-size='34' font-weight='800' text-anchor='middle' fill='%23ffffff'%3E%D0%92%3C/text%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -19,8 +19,8 @@
 <link rel="stylesheet" href="shared/booking.css" />
 <style>
 :root{
-  --bg:#eef1f6; --panel:#ffffff; --panel2:#f4f6fa;
-  --line:#e6eaf2; --text:#16181d; --muted:#697283; --accent:#ffc300; --gold:#ffcc00;
+  --bg:#eef1f6; --panel:#ffffff; --panel2:#edf3ec;
+  --line:#dce3da; --text:#16181d; --muted:#5c6c64; --accent:#ffc300; --gold:#ffcc00;
   --black:#12141a; --link:#2563eb;
   --grad:linear-gradient(135deg,#ffd23f 0%,#ff9d00 100%);
   --shadow:0 18px 50px rgba(15,23,42,.14);
@@ -33,7 +33,7 @@ html,body{height:100%;overflow:hidden;font-family:"YS Text","Inter","Segoe UI",s
 
 /* ===== Верхняя панель ===== */
 #topbar{position:absolute;top:0;left:0;right:0;height:58px;display:flex;align-items:center;gap:12px;padding:0 14px;z-index:6;background:rgba(255,255,255,.78);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border-bottom:1px solid var(--line)}
-.tb-logo{width:38px;height:38px;flex:none;border:none;border-radius:12px;background:var(--grad);color:#181008;font-size:19px;font-weight:800;cursor:pointer;box-shadow:0 6px 16px rgba(255,157,0,.35);transition:transform .15s}
+.tb-logo{width:38px;height:38px;flex:none;border:none;border-radius:10px;background:#20372d;color:#fff;font-size:19px;font-weight:800;cursor:pointer;transition:transform .15s}
 .tb-logo:hover{transform:scale(1.04)}
 .tb-logo:active{transform:scale(.95)}
 .tb-info{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -225,11 +225,11 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
   *{animation-duration:.001s!important;transition-duration:.001s!important}
 }
 
-/* ================= МИНИМАЛИЗМ: монохром + peek ================= */
+/* ================= Компактная шторка поездки ================= */
 :root{
   --shadow:0 10px 34px rgba(15,23,42,.10);
   --shadow-sm:0 1px 5px rgba(15,23,42,.07);
-  --accent:#16181d;
+  --accent:#20372d;
 }
 #mini{display:none}
 .brand{flex:1;min-width:0}
@@ -250,23 +250,23 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
 .seat-panel{flex:1;min-height:0;display:flex;flex-direction:column}
 .seat-panel>summary{list-style:none}
 .seat-panel>summary::-webkit-details-marker{display:none}
-.seat-cta{flex:none;display:flex;justify-content:space-between;align-items:center;margin:6px 18px 14px;padding:14px 16px;border-radius:14px;background:#16181d;color:#fff;font-weight:700;font-size:13px;cursor:pointer;list-style:none}
+.seat-cta{flex:none;display:flex;justify-content:space-between;align-items:center;margin:6px 18px 14px;padding:14px 16px;border-radius:14px;background:#20372d;color:#fff;font-weight:700;font-size:13px;cursor:pointer;list-style:none}
 .seat-cta::-webkit-details-marker{display:none}
 .seat-cta::after{content:"⌄";font-size:16px;opacity:.7}
 .seat-panel[open] .seat-cta::after{content:"⌃"}
 
-/* монохром: единственный цвет — логотип */
-.btn{background:#16181d;color:#fff;box-shadow:none}
+/* Панель управления поездкой */
+.btn{background:#20372d;color:#fff;box-shadow:none}
 .btn:hover{box-shadow:0 6px 18px rgba(0,0,0,.22)}
 .btn.ghost{background:var(--panel2);color:var(--black)}
-.progressfill{background:#16181d;box-shadow:none}
-.progressfill::after{background:#16181d;border-color:#fff;box-shadow:0 0 6px rgba(0,0,0,.4)}
-.seat.yours{background:#16181d;border-color:#16181d;color:#fff}
-.seat:hover{border-color:#16181d}
-.car-tab.active{background:#16181d;border-color:#16181d;color:#fff;font-weight:600;box-shadow:none}
-.weather-row button.on,.cam-row button.on{background:#16181d;border-color:#16181d;color:#fff;font-weight:600;box-shadow:none}
-select:focus{border-color:#16181d;box-shadow:0 0 0 3px rgba(22,24,29,.12)}
-#zoomCtl button:hover{background:#16181d;border-color:#16181d;color:#fff;box-shadow:none}
+.progressfill{background:#20372d;box-shadow:none}
+.progressfill::after{background:#20372d;border-color:#fff;box-shadow:0 0 6px rgba(0,0,0,.4)}
+.seat.yours{background:#20372d;border-color:#20372d;color:#fff}
+.seat:hover{border-color:#20372d}
+.car-tab.active{background:#20372d;border-color:#20372d;color:#fff;font-weight:600;box-shadow:none}
+.weather-row button.on,.cam-row button.on{background:#20372d;border-color:#20372d;color:#fff;font-weight:600;box-shadow:none}
+select:focus{border-color:#20372d;box-shadow:0 0 0 3px rgba(22,24,29,.12)}
+#zoomCtl button:hover{background:#20372d;border-color:#20372d;color:#fff;box-shadow:none}
 .readout{background:transparent;padding:2px 0 0;gap:10px}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(22,24,29,.4)}50%{box-shadow:0 0 0 6px rgba(22,24,29,0)}}
 

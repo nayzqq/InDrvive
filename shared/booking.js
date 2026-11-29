@@ -15,7 +15,6 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function
 function svgIcon(name) {
   var icons = {
     swap: '<path d="M3 5.4h9.2L9.8 3M13 10.6H3.8L6.2 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
-    person: '<circle cx="8" cy="5.4" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.6 14.6c.6-2.9 2.7-4.5 5.4-4.5s4.8 1.6 5.4 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
     chev: '<path d="M3 5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
     search: '<circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.2 10.2L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
     arrow: '<path d="M3 8h9M8.5 4.5L12.5 8l-4 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
@@ -216,7 +215,7 @@ function renderCities() {
   [['from', refs.fromVal], ['to', refs.toVal]].forEach(function (pair) {
     var id = state[pair[0]], el = pair[1];
     if (id) { el.textContent = cityName(id); el.classList.remove('bk-placeholder'); }
-    else { el.textContent = pair[0] === 'from' ? 'Откуда' : 'Куда'; el.classList.add('bk-placeholder'); }
+    else { el.textContent = 'Город'; el.classList.add('bk-placeholder'); }
   });
   if (refs.fromField) refs.fromField.classList.toggle('is-filled', !!state.from);
   if (refs.toField) refs.toField.classList.toggle('is-filled', !!state.to);
@@ -230,9 +229,9 @@ function renderPassengers() {
 }
 function renderDates() {
   if (state.date) { refs.dateVal.textContent = fmtDate(state.date); refs.dateVal.classList.remove('bk-placeholder'); refs.dateClear.style.display = 'flex'; }
-  else { refs.dateVal.textContent = 'Когда'; refs.dateVal.classList.add('bk-placeholder'); refs.dateClear.style.display = 'none'; }
+  else { refs.dateVal.textContent = 'Выберите дату'; refs.dateVal.classList.add('bk-placeholder'); refs.dateClear.style.display = 'none'; }
   if (state.returnDate) { refs.backVal.textContent = fmtDate(state.returnDate); refs.backVal.classList.remove('bk-placeholder'); refs.backClear.style.display = 'flex'; }
-  else { refs.backVal.textContent = 'Обратно'; refs.backVal.classList.add('bk-placeholder'); refs.backClear.style.display = 'none'; }
+  else { refs.backVal.textContent = 'Без возврата'; refs.backVal.classList.add('bk-placeholder'); refs.backClear.style.display = 'none'; }
   refs.tabs.style.display = state.returnDate ? 'flex' : 'none';
   Array.prototype.forEach.call(refs.tabs.querySelectorAll('button'), function (b) {
     b.classList.toggle('on', b.getAttribute('data-tab') === state.activeTab);
@@ -508,11 +507,14 @@ function onSeatConfirmed(train, offer, sel, date) {
 function syncRideBack() {
   if (refs.rideBack) refs.rideBack.style.display = state.rideActive ? 'inline-flex' : 'none';
 }
+function scrollBehavior() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
 function scrollToResults() {
   if (!refs.results) return;
   setTimeout(function () {
-    var top = refs.results.getBoundingClientRect().top + window.pageYOffset - 16;
-    try { window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); } catch (e) { window.scrollTo(0, Math.max(0, top)); }
+    var top = refs.results.getBoundingClientRect().top + refs.root.scrollTop - 16;
+    refs.root.scrollTo({ top: Math.max(0, top), behavior: scrollBehavior() });
   }, 60);
 }
 function showResultsShell() {
@@ -527,7 +529,7 @@ function open(opts) {
   opts = opts || {};
   refs.root.classList.remove('is-gone');
   refs.root.setAttribute('aria-hidden', 'false');
-  try { window.scrollTo(0, 0); } catch (e) {}
+  refs.root.scrollTop = 0;
   syncRideBack();
   if (typeof deps.onOpen === 'function') { try { deps.onOpen(); } catch (e) {} }
   renderCities(); renderDates(); renderPassengers();
@@ -572,25 +574,28 @@ function buildDom() {
   var root = document.createElement('div');
   root.className = 'bk';
   root.id = 'bkRoot';
-  root.setAttribute('role', 'main');
   root.innerHTML = '' +
   '<header class="bk-top">' +
     '<div class="bk-top-left">' +
       '<button type="button" class="bk-brand" id="bkBrand" aria-label="В Пути — на главную">' +
-        '<span class="bk-logo">В</span><span class="bk-brand-txt"><b>В Пути</b><small>билеты и маршруты</small></span>' +
+        '<span class="bk-logo" aria-hidden="true">В</span><span>В Пути</span>' +
       '</button>' +
       '<button type="button" class="bk-ride-back" id="bkRideBack" style="display:none">← К поездке</button>' +
     '</div>' +
-    '<div class="bk-top-note" id="bkToday">Прототип · билеты по мотивам РЖД</div>' +
   '</header>' +
   '<main class="bk-main">' +
     '<section class="bk-hero">' +
-      '<h1 class="bk-title">БИЛЕТЫ НА ПОЕЗД И СОСТАВНЫЕ МАРШРУТЫ</h1>' +
-      '<p class="bk-sub">Для перехода на основной сайт воспользуйтесь ссылкой <a href="https://www.rzd.ru" target="_blank" rel="noopener">rzd.ru</a></p>' +
+      '<div class="bk-intro">' +
+        '<div class="bk-intro-copy">' +
+          '<h1 class="bk-title">Билеты на поезд</h1>' +
+          '<p class="bk-sub">Выберите маршрут и место в вагоне, чтобы отправиться в виртуальную поездку.</p>' +
+        '</div>' +
+        '<div class="bk-landscape" aria-hidden="true"></div>' +
+      '</div>' +
       '<form class="bk-form" id="bkForm" novalidate>' +
         '<div class="bk-cell bk-cell-city">' +
           '<button type="button" class="bk-field" id="bkFromField" aria-label="Откуда" aria-haspopup="listbox">' +
-            '<span class="bk-val bk-placeholder" id="bkFromVal">Откуда</span>' +
+            '<span class="bk-label" aria-hidden="true">Откуда</span><span class="bk-val bk-placeholder" id="bkFromVal">Город</span>' +
           '</button>' +
           '<div class="bk-menu" id="bkFromMenu" role="listbox">' +
             '<div class="bk-menu-search">' + svgIcon('search') + '<input type="text" placeholder="Город отправления" aria-label="Поиск города отправления"></div>' +
@@ -600,7 +605,7 @@ function buildDom() {
         '<button type="button" class="bk-swap" id="bkSwap" aria-label="Поменять города">' + svgIcon('swap') + '</button>' +
         '<div class="bk-cell bk-cell-city">' +
           '<button type="button" class="bk-field" id="bkToField" aria-label="Куда" aria-haspopup="listbox">' +
-            '<span class="bk-val bk-placeholder" id="bkToVal">Куда</span>' +
+            '<span class="bk-label" aria-hidden="true">Куда</span><span class="bk-val bk-placeholder" id="bkToVal">Город</span>' +
           '</button>' +
           '<div class="bk-menu bk-menu-right" id="bkToMenu" role="listbox">' +
             '<div class="bk-menu-search">' + svgIcon('search') + '<input type="text" placeholder="Город прибытия" aria-label="Поиск города прибытия"></div>' +
@@ -609,29 +614,29 @@ function buildDom() {
         '</div>' +
         '<div class="bk-cell bk-cell-date bk-cell-datemark">' +
           '<button type="button" class="bk-field bk-date-hit" id="bkDate" aria-label="Дата отправления" aria-haspopup="dialog">' +
-            '<span class="bk-val bk-placeholder" id="bkDateVal">Когда</span>' +
+            '<span class="bk-label" aria-hidden="true">Туда</span><span class="bk-val bk-placeholder" id="bkDateVal">Выберите дату</span>' +
           '</button>' +
           '<button type="button" class="bk-clear" id="bkDateClear" aria-label="Сбросить дату" style="display:none">✕</button>' +
         '</div>' +
         '<div class="bk-cell bk-cell-back">' +
           '<button type="button" class="bk-field bk-date-hit" id="bkBack" aria-label="Дата обратно" aria-haspopup="dialog">' +
-            '<span class="bk-val bk-placeholder" id="bkBackVal">Обратно</span>' +
+            '<span class="bk-label" aria-hidden="true">Обратно</span><span class="bk-val bk-placeholder" id="bkBackVal">Без возврата</span>' +
           '</button>' +
           '<button type="button" class="bk-clear" id="bkBackClear" aria-label="Сбросить обратную дату" style="display:none">✕</button>' +
         '</div>' +
         '<div class="bk-cell bk-cell-pass">' +
           '<button type="button" class="bk-field" id="bkPass" aria-label="Пассажиры" aria-haspopup="listbox">' +
-            '<span class="bk-pass-icon">' + svgIcon('person') + '</span>' +
+            '<span class="bk-label" aria-hidden="true">Пассажиры</span>' +
             '<span class="bk-val" id="bkPassVal">1 пассажир</span>' +
             '<span class="bk-chev">' + svgIcon('chev') + '</span>' +
           '</button>' +
           '<div class="bk-menu bk-menu-pass" id="bkPassMenu" role="listbox">' +
             [1, 2, 3, 4].map(function (n) {
-              return '<button type="button" class="bk-pass-item' + (n === 1 ? ' is-cur' : '') + '" data-p="' + n + '" role="option">' + n + ' ' + pluralRu(n, ['пассажир', 'пассажира', 'пассажиров']) + '<small>' + (n === 1 ? 'без детей' : 'без детей') + '</small></button>';
+              return '<button type="button" class="bk-pass-item' + (n === 1 ? ' is-cur' : '') + '" data-p="' + n + '" role="option">' + n + ' ' + pluralRu(n, ['пассажир', 'пассажира', 'пассажиров']) + '</button>';
             }).join('') +
           '</div>' +
         '</div>' +
-        '<button type="submit" class="bk-find" id="bkFind">НАЙТИ</button>' +
+        '<button type="submit" class="bk-find" id="bkFind">Найти поезда</button>' +
       '</form>' +
       '<div class="bk-quick" id="bkQuick"></div>' +
       '<div class="bk-hint" id="bkHint"></div>' +
@@ -645,8 +650,8 @@ function buildDom() {
       '<div class="bk-list" id="bkList"></div>' +
     '</section>' +
     '<footer class="bk-foot">' +
-      '<span>«В Пути» · демо-прототип. Расписание и цены сгенерированы для демонстрации, маршруты — по данным Natural Earth.</span>' +
-      '<span>Схема вагона и пасхалки — по мотивам РЖД.</span>' +
+      '<span>Демо · расписание и цены симулированы</span>' +
+      '<span>Геометрия маршрутов · Natural Earth</span>' +
     '</footer>' +
   '</main>' +
   '<div class="bk-toasts" id="bkToasts" aria-live="polite"></div>';
@@ -664,17 +669,12 @@ function buildDom() {
   refs.resTitle = $('bkResTitle'); refs.resSub = $('bkResSub');
   refs.list = $('bkList'); refs.filters = $('bkFilters');
   refs.sortBox = $('bkSort'); refs.quick = $('bkQuick'); refs.toasts = $('bkToasts'); refs.rideBack = $('bkRideBack');
-  // сегодняшняя дата в верхней плашке
-  try {
-    var nt = $('bkToday');
-    nt.textContent = 'Прототип · ' + T.fmtDateFull(T.todayISO());
-  } catch (e) {}
 }
 
 /* ---------- события ---------- */
 function bind() {
   var root = refs.root;
-  $('bkBrand').addEventListener('click', function () { closeMenus(); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); } });
+  $('bkBrand').addEventListener('click', function () { closeMenus(); root.scrollTo({ top: 0, behavior: scrollBehavior() }); });
   $('bkRideBack').addEventListener('click', function () {
     hide();
     if (typeof deps.onReturnToRide === 'function') { try { deps.onReturnToRide(); } catch (e) {} }

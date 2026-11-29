@@ -33,10 +33,10 @@
   max-width: calc(100vw - 24px);
   padding: 16px 16px 14px;
   background: #FFFFFF;
-  border: 1px solid #E3E7EE;
+  border: 1px solid #dce3da;
   border-radius: 18px;
-  box-shadow: 0 18px 44px rgba(22, 24, 29, 0.16), 0 3px 10px rgba(22, 24, 29, 0.07);
-  color: #16181D;
+  box-shadow: 0 12px 32px rgba(32, 55, 45, 0.14);
+  color: #20372d;
   font-family: inherit;
   font-size: 16px;
   font-weight: 400;
@@ -91,7 +91,7 @@
   font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.2px;
-  color: #16181D;
+  color: #20372d;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -112,7 +112,7 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #16181D;
+  color: #20372d;
   cursor: pointer;
   transition: background-color 120ms ease;
 }
@@ -122,7 +122,7 @@
 }
 
 .dp-nav-btn:hover:not(:disabled) {
-  background: #F2F5F9;
+  background: #edf3ec;
 }
 
 .dp-nav-btn:disabled {
@@ -131,7 +131,7 @@
 }
 
 .dp-nav-btn:focus-visible {
-  outline: 2px solid #D02B2B;
+  outline: 2px solid #28634d;
   outline-offset: 1px;
 }
 
@@ -176,7 +176,7 @@
   border: 0;
   border-radius: 12px;
   background: transparent;
-  color: #16181D;
+  color: #20372d;
   font-size: 15px;
   font-weight: 500;
   line-height: 1;
@@ -185,7 +185,7 @@
 }
 
 .dp-day:hover:not(:disabled):not(.dp-day--selected) {
-  background: #F2F5F9;
+  background: #edf3ec;
 }
 
 .dp-day--weekend {
@@ -202,12 +202,12 @@
 }
 
 .dp-day--today {
-  box-shadow: inset 0 0 0 1.5px #16181D;
+  box-shadow: inset 0 0 0 1.5px #20372d;
 }
 
 .dp-day--selected,
 .dp-day--selected:hover {
-  background: #16181D;
+  background: #20372d;
   box-shadow: none;
   color: #FFFFFF;
 }
@@ -218,7 +218,7 @@
 }
 
 .dp-popover--keyboard .dp-day:focus-visible {
-  outline: 2px solid #D02B2B;
+  outline: 2px solid #28634d;
   outline-offset: 2px;
 }
 
@@ -233,10 +233,10 @@
 .dp-chip {
   height: 32px;
   padding: 0 12px;
-  border: 1px solid #E3E7EE;
+  border: 1px solid #dce3da;
   border-radius: 10px;
   background: #FFFFFF;
-  color: #16181D;
+  color: #20372d;
   font-size: 13px;
   font-weight: 500;
   line-height: 1;
@@ -245,7 +245,7 @@
 }
 
 .dp-chip:hover:not(:disabled) {
-  background: #F2F5F9;
+  background: #edf3ec;
   border-color: #DADFE6;
 }
 
@@ -255,7 +255,7 @@
 }
 
 .dp-chip:focus-visible {
-  outline: 2px solid #D02B2B;
+  outline: 2px solid #28634d;
   outline-offset: 1px;
 }
 

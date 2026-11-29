@@ -4,14 +4,14 @@
    ========================================================================== */
 
 .sm-overlay {
-  --sm-bg: #e9edf2;
+  --sm-bg: #f5f6f2;
   --sm-card: #ffffff;
-  --sm-ink: #16181d;
-  --sm-muted: #697283;
+  --sm-ink: #20372d;
+  --sm-muted: #5c6c64;
   --sm-muted-2: #8a93a3;
-  --sm-line: #e6eaf2;
-  --sm-line-2: #d9dee8;
-  --sm-soft: #f4f6fa;
+  --sm-line: #dce3da;
+  --sm-line-2: #ccd8cd;
+  --sm-soft: #edf3ec;
   --sm-soft-2: #edf1f7;
 
   --sm-blue: #81bfff;
@@ -20,7 +20,7 @@
   --sm-busy: #e3e5e8;
   --sm-busy-line: #d4d8df;
 
-  --sm-dark: #16181d;
+  --sm-dark: #20372d;
   --sm-gold: #ffc300;
   --sm-gold-line: #f1d081;
   --sm-gold-bg: #fff7da;
@@ -89,7 +89,7 @@
   flex-direction: column;
   background: var(--sm-card);
   border-radius: var(--sm-radius);
-  box-shadow: 0 34px 90px rgba(16, 24, 40, 0.26), 0 3px 10px rgba(16, 24, 40, 0.07);
+  box-shadow: 0 12px 32px rgba(32, 55, 45, 0.12);
   overflow: hidden;
   animation: sm-card-in 0.24s cubic-bezier(0.22, 0.8, 0.3, 1) both;
 }
