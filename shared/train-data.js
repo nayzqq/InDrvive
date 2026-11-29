@@ -693,7 +693,7 @@ function buildRideRoute(train, cls) {
   var classKey = cls;
   var isCoupe = classKey === 'coupe';
   var carType = isCoupe ? 'coupe' : 'platzkart';
-  var carsCount = (train.carPlans[classKey] || []).length || 1;
+  var carNumbers = (train.carPlans[classKey] || []).map(function (car) { return car.no; });
   var route = {
     id: train.number,
     name: train.name,
@@ -701,7 +701,7 @@ function buildRideRoute(train, cls) {
     dep: fmtTime(train.depMin),
     durMin: times[times.length - 1],
     stations: stations, t: times, dwell: dwell, si: si, path: path,
-    cars: carsCount,
+    cars: carNumbers.length || 1, carNumbers: carNumbers,
     carType: carType,
     loco: train.legs[0].corridorId === 'spb-mur' ? 'classic' : 'ep',
     delay: 0,

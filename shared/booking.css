@@ -246,3 +246,10 @@
 @media (prefers-reduced-motion:reduce){
   .bk *{animation-duration:.001s!important;animation-delay:0s!important;transition-duration:.001s!important}
 }
+
+.bk-live{margin:0 0 24px;padding:16px;background:var(--bk-card);border:1px solid var(--bk-line);border-radius:14px}
+.bk-live h2{font-size:18px;margin:0 0 8px}
+.bk-live ul{list-style:none;padding:0;margin:0 0 12px}
+.bk-live li{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid var(--bk-line)}
+.bk-live li span,.bk-live a{color:var(--bk-muted);font-size:13px}
+.bk-foot summary{cursor:pointer}

@@ -278,6 +278,7 @@ function loadResults(scroll) {
   clearHint();
   refs.results.classList.add('is-open');
   document.getElementById('bkRoot').classList.add('bk-has-results');
+  loadLiveSchedule(dir, date, token);
   var listBox = refs.list;
   listBox.innerHTML = '<div class="bk-skel"><div class="bk-sk bk-sk-time"></div><div class="bk-sk bk-sk-info"></div><div class="bk-sk bk-sk-buy"></div></div>' +
     '<div class="bk-skel"><div class="bk-sk bk-sk-time"></div><div class="bk-sk bk-sk-info"></div><div class="bk-sk bk-sk-buy"></div></div>' +
@@ -294,10 +295,36 @@ function loadResults(scroll) {
     if (scroll) scrollToResults();
   }, 260);
 }
+async function loadLiveSchedule(dir, date, token) {
+  var box = $('bkLiveSchedule');
+  box.hidden = true;
+  box.replaceChildren();
+  try {
+    var query = new URLSearchParams({ from: dir.from, to: dir.to, date: date });
+    var response = await fetch('/api/schedule?' + query);
+    if (!response.ok) throw new Error('Расписание недоступно');
+    var result = await response.json();
+    if (token !== loadToken || activeDate() !== date) return;
+    if (result.status === 'unsupported' || result.status === 'unconfigured') return;
+    var cards = (result.trains || []).map(function (run) {
+      var nextDay = run.arrivalDays > 0 ? ' +' + run.arrivalDays + ' дн' : '';
+      return '<li><strong>' + esc(run.number) + ' · ' + esc(run.departure) + ' → ' +
+        esc(run.arrival) + nextDay + '</strong><span>' + esc(run.departureStation) + ' → ' +
+        esc(run.arrivalStation) + ' · ' + T.fmtDuration(run.duration) + '</span></li>';
+    }).join('');
+    var content = result.status !== 'ok' ? '<p>Не удалось загрузить расписание. Попробуйте позже.</p>' :
+      cards ? '<ul>' + cards + '</ul>' : '<p>На эту дату прямых поездов нет.</p>';
+    box.innerHTML = '<h2>Расписание поездов</h2>' + content +
+      '<a href="https://rasp.yandex.ru/" target="_blank" rel="noopener">Источник: Яндекс Расписания</a>';
+    box.hidden = false;
+  } catch (error) {
+    // The standalone simulator can run without a scheduling server.
+  }
+}
 function renderResultsHead() {
   var dir = activeDirection();
   var date = activeDate();
-  refs.resTitle.textContent = 'Поезда на ' + (date ? T.fmtDateShort(date) : '—');
+  refs.resTitle.textContent = 'Симулятор · ' + (date ? T.fmtDateShort(date) : '—');
   var n = 0, composite = 0;
   (state.lastLoaded && state.lastLoaded.trains || []).forEach(function (t) { n++; if (t.composite) composite++; });
   refs.resSub.innerHTML = esc(cityName(dir.from)) + ' → ' + esc(cityName(dir.to)) +
@@ -346,7 +373,7 @@ function renderResults(scroll) {
   var dir = { from: loaded.from, to: loaded.to };
   var date = loaded.date;
   var all = loaded.trains;
-  refs.resTitle.textContent = 'Поезда на ' + T.fmtDateShort(date);
+  refs.resTitle.textContent = 'Симулятор · ' + T.fmtDateShort(date);
   refs.resSub.innerHTML = esc(cityName(dir.from)) + ' → ' + esc(cityName(dir.to)) +
     ' · ' + esc(T.fmtDateFull(date)) + ' · <b>' + all.length + '</b> ' + pluralRu(all.length, ['поезд', 'поезда', 'поездов']) +
     (all.some(function (t) { return t.composite; }) ? ' · есть составные маршруты' : '');
@@ -642,6 +669,7 @@ function buildDom() {
       '<div class="bk-hint" id="bkHint"></div>' +
     '</section>' +
     '<section class="bk-results" id="bkResults" aria-live="polite">' +
+      '<section id="bkLiveSchedule" class="bk-live" aria-live="polite" hidden></section>' +
       '<div class="bk-res-head">' +
         '<div><h2 class="bk-res-title" id="bkResTitle">Поезда</h2><div class="bk-res-sub" id="bkResSub"></div></div>' +
         '<div class="bk-res-tools"><div class="bk-tabs" id="bkTabs" style="display:none"><button type="button" data-tab="out" class="on">Туда</button><button type="button" data-tab="back">Обратно</button></div><div class="bk-sort" id="bkSort"></div></div>' +
@@ -650,8 +678,8 @@ function buildDom() {
       '<div class="bk-list" id="bkList"></div>' +
     '</section>' +
     '<footer class="bk-foot">' +
-      '<span>Демо · расписание и цены симулированы</span>' +
-      '<span>Геометрия маршрутов · Natural Earth</span>' +
+      '<span>В симуляторе используются условные билеты и места</span>' +
+      '<details><summary>О проекте</summary><span>Геометрия маршрутов: Natural Earth.</span></details>' +
     '</footer>' +
   '</main>' +
   '<div class="bk-toasts" id="bkToasts" aria-live="polite"></div>';

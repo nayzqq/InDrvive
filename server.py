@@ -9,6 +9,10 @@
 Ключи читаются из окружения и в браузер не попадают. Кэш на диске включён для всех провайдеров,
 кроме maptiler (его условия не позволяют кэшировать тайлы)."""
 import argparse, os, json, sys, urllib.request
+from datetime import date, datetime
+from urllib.parse import parse_qs, urlsplit
+
+from fetch_schedule import LIST, segments
 # На Windows консоль может быть в cp1252 — переводим вывод на UTF-8, чтобы кириллица не роняла сервер.
 for _stream in (sys.stdout, sys.stderr):
     try: _stream.reconfigure(encoding='utf-8', errors='replace')
@@ -56,6 +60,32 @@ DIRECT = {
  'esri-topo':     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
 }
 sniff = lambda b: 'image/png' if b[:4] == b'\x89PNG' else 'image/jpeg' if b[:2] == b'\xff\xd8' else None
+SCHEDULE_CITIES = dict(zip(('msk', 'spb', 'kzn', 'mur'), (
+    LIST['moscow-spb'][0], LIST['moscow-spb'][1], LIST['moscow-kazan'][1], LIST['spb-murmansk'][1],
+)))
+
+def schedule_rows(items):
+    rows = []
+    for item in items:
+        try:
+            departure = datetime.fromisoformat(item['departure'])
+            arrival = datetime.fromisoformat(item['arrival'])
+            duration = round((arrival - departure).total_seconds() / 60)
+            if duration <= 0:
+                continue
+            rows.append({
+                'number': item['thread']['number'],
+                'departure': departure.strftime('%H:%M'),
+                'arrival': arrival.strftime('%H:%M'),
+                'departureStation': item['from']['title'],
+                'arrivalStation': item['to']['title'],
+                'arrivalDays': (arrival.date() - departure.date()).days,
+                'duration': duration,
+            })
+        except (KeyError, TypeError, ValueError):
+            continue
+    return rows
+
 class H(SimpleHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     def __init__(s, *a, **k): super().__init__(*a, directory=ROOT, **k)
@@ -66,7 +96,37 @@ class H(SimpleHTTPRequestHandler):
         if s.path.startswith('/tile/'):
             s.send_header('Cache-Control', 'public, max-age=86400')   # тайлы кэширует и браузер
         s.end_headers(); s.wfile.write(data)
+    def schedule(s, query):
+        params = parse_qs(query)
+        start = params.get('from', [''])[0]
+        end = params.get('to', [''])[0]
+        when = params.get('date', [''])[0]
+        key = os.environ.get('YANDEX_RASP_KEY', '').strip()
+        if start not in SCHEDULE_CITIES or end not in SCHEDULE_CITIES or start == end:
+            result = {'status': 'unsupported'}
+        elif not key:
+            result = {'status': 'unconfigured'}
+        else:
+            try:
+                parsed = date.fromisoformat(when)
+                if parsed.isoformat() != when:
+                    raise ValueError('expected ISO date')
+            except ValueError:
+                s.send_error(400, 'Invalid date')
+                return
+            try:
+                items = segments(key, SCHEDULE_CITIES[start], SCHEDULE_CITIES[end], when)
+                result = {'status': 'ok', 'trains': schedule_rows(items)}
+            except (OSError, ValueError, TypeError, KeyError):
+                # Upstream errors can include the URL with the API key.
+                result = {'status': 'unavailable'}
+        s.send_bytes(json.dumps(result).encode(), 'application/json')
+
     def do_GET(s):
+        request = urlsplit(s.path)
+        if request.path == '/api/schedule':
+            s.schedule(request.query)
+            return
         if s.path.startswith('/config'):
             direct = DIRECT.get(A.provider)
             cfg = {'provider': A.provider, 'ellipsoid': ELL, 'attribution': ATTR, 'link': LINK,

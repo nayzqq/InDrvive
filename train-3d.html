@@ -381,9 +381,8 @@ body.night .spinner{border-color:#2a3647;border-top-color:#eef2f8}
 <div id="lmCard"></div>
 
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
 <script src="shared/datepicker.js"></script>
 <script src="shared/seatmap.js"></script>
 <script src="shared/train-data.js"></script>
@@ -410,7 +409,7 @@ const CORRIDOR_ROUTES = [
 ];
 /* динамические рейсы: сюда попадает выбранный на экране билетов поезд */
 const ROUTES = [];
-const MODEL_SCALE=0.3, LM_SCALE=0.1, DWELL=3, SCALE=420, CAR_LEN=14, CAR_GAP=2.2, CAR_W=3.6, CAR_H=5.0;
+const LM_SCALE=0.1, DWELL=3, SCALE=420, CAR_LEN=14, CAR_GAP=2.2, CAR_W=3.6, CAR_H=5.0;
 const C={loco:0x3d8bfd,body:0xe8eef6,roof:0x5a6880,strip:0xdf5a5a,gold:0xf0c75e};
 
 let tiles=new Map(),tileTint=0xffffff,tileTimer=0,lmObjs=[],sun,hemi,stationD=[],announced=new Set(),sim={t:0};
@@ -420,7 +419,7 @@ let track=null;                      // {pts:[lat,lng], length, pointAt(d)}
 let anim={d:0,speed:10,paused:false};
 let state={route:0,car:1,seat:null,seatInfo:null,cam:"overview",weather:"clear",mapMode:"scheme",voice:false,pos:0,night:false,
   rideStarted:false, ridePayload:null, windowTeaser:null, windowSeen:{}};
-let flight=null, nextStationIdx=0;
+let flight=null, followSeat=false, nextStationIdx=0;
 
 /* ================= ГЕО ================= */
 let ELLIPSOID=true;   // true: Яндекс (EPSG:3395); false: Esri/OSM/Google (EPSG:3857). Сервер сообщает через /config
@@ -468,6 +467,7 @@ function initScene(){
   controls.mouseButtons={LEFT:THREE.MOUSE.PAN,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.PAN};
   controls.touches={ONE:THREE.TOUCH.PAN,TWO:THREE.TOUCH.DOLLY_PAN};
   controls.minDistance=25;controls.maxDistance=2200;
+  controls.addEventListener('start',()=>{followSeat=false;flight=null;});
   controls.addEventListener('end',()=>{try{updateTiles()}catch(e){}});
   window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
   addLights();addStars();
@@ -508,9 +508,9 @@ function rebuildWorld(r){
   stationD=r.si.map(k=>track.cum[k]);
   buildBaseLayer(r);
   // тонкая светлая линия пути под поездом
-  const lp=[];for(let i=0;i<track.pts.length;i+=2)lp.push(new THREE.Vector3(track.pts[i][0],0.12,track.pts[i][1]));
+  const lp=[];for(let i=0;i<track.pts.length;i++)lp.push(new THREE.Vector3(track.pts[i][0],0.12,track.pts[i][1]));
   trackLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints(lp),
-    new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.9}));
+    new THREE.LineBasicMaterial({color:0x28634d,transparent:true,opacity:.9}));
   scene.add(trackLine);
   // пол
   ground=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.MeshStandardMaterial({color:0xdde3ea,roughness:1}));
@@ -729,63 +729,16 @@ function pickLm(e){
   el.addEventListener('pointerup',e=>{if(dn&&Math.hypot(e.clientX-dn[0],e.clientY-dn[1])<6)pickLm(e);dn=null})})})();
 
 /* ================= СОСТАВ ================= */
-let trainModel=null;
 function buildTrain(){
-  const r=ROUTES[state.route];trainGroup=new THREE.Group();
-  if(trainModel){
-    const m=new THREE.Group(),inner=trainModel.clone();   // inner уже отцентрирован, вращаем и масштабируем обёртку
-    m.add(inner);m.rotation.y=-Math.PI/2;m.scale.setScalar(MODEL_SCALE);      // модель вдоль X -> сцена вдоль Z
-    m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
-    trainGroup.add(m);
-  }else{
-    // фолбэк: примитивный состав, если модель не загрузилась
-    const total=r.cars*(CAR_LEN+CAR_GAP);
-    for(let i=0;i<r.cars;i++){const car=makeCar(i+1);car.position.z=-total/2+i*(CAR_LEN+CAR_GAP)+CAR_LEN/2;trainGroup.add(car);carMeshes.push(car);}
+  const r=ROUTES[state.route];
+  trainGroup=new THREE.Group();
+  for(let i=0;i<r.cars;i++){
+    const car=makeCar(r.carNumbers?.[i] ?? i+1);
+    trainGroup.add(car);
+    carMeshes.push(car);
   }
   scene.add(trainGroup);
   updateCarHighlights();
-  if(!trainModel)loadTrainModel();
-}
-function loadTrainModel(){
-  const loader=new THREE.OBJLoader();
-  loader.load('lastochka.obj',obj=>{
-    // раскраска по геометрии (mtl не приложен): белый корпус, красные полосы, тёмные стёкла, серая крыша
-    const white=0xf2f5f8, red=0xd52b1e, dark=0x1c2330, roof=0x9aa4b2, grey=0x4a5563;
-    obj.traverse(o=>{
-      if(!o.isMesh)return;
-      const pos=o.geometry.attributes.position;
-      if(pos.count<3){o.material=new THREE.MeshStandardMaterial({color:white,roughness:.5,metalness:.1});return;}
-      // проходим по треугольникам, крася по центроиду
-      const colors=new Float32Array(pos.count*3);
-      for(let i=0;i<pos.count;i+=3){
-        let y=0,x=0,z=0;
-        for(let k=0;k<3;k++){y+=pos.getY(i+k);x+=pos.getX(i+k);z+=pos.getZ(i+k);}
-        y/=3;x/=3;z/=3;
-        let col=white;
-        const isEnd=Math.abs(z)>2.6;      // торцы/лоб
-        const isFront=Math.abs(x-25)>36;      // носовая часть
-        if(y<0.9)col=grey;                 // тележки/низ
-        else if(y>4.6)col=roof;            // крыша
-        else if((y>=1.9&&y<=2.7&&Math.abs(x-25)<36))col=red; // красная полоса по борту
-        else if((isEnd&&y>1.6&&y<3.4)||(isFront&&y>2.8&&y<4.4))col=dark; // стёкла лоб/торцы
-        else if(y>3.7&&Math.abs(z)<2.2)col=dark; // окна
-        const c=new THREE.Color(col);
-        for(let k=0;k<3;k++){colors[(i+k)*3]=c.r;colors[(i+k)*3+1]=c.g;colors[(i+k)*3+2]=c.b;}
-      }
-      o.geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
-      o.material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:.15});
-      o.castShadow=true;o.receiveShadow=true;
-    });
-    trainModel=obj;
-    // центрируем модель: центр бокса в (0,0,0), низ на y=0 (иначе поезд смещён с пути)
-    {
-      const box=new THREE.Box3().setFromObject(trainModel);
-      const c=box.getCenter(new THREE.Vector3());
-      trainModel.position.set(-c.x,-box.min.y,-c.z);
-    }
-    if(trainGroup){scene.remove(trainGroup);trainGroup=null;carMeshes=[];}
-    buildTrain();
-  },undefined,err=>{console.warn('Модель не загрузилась:',err)});
 }
 function makeCar(num){
   const g=new THREE.Group();
@@ -813,29 +766,25 @@ function makeCar(num){
   g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
   return g;
 }
-function seatLocal(num,seatNo){
-  const r=ROUTES[state.route];
-  if(r.carType==="coupe"){ // 36 мест, 9 купе, arranged по 4
-    const comp=Math.ceil(seatNo/4),inC=((seatNo-1)%4)+1;
-    const side=inC<=2?1:-1,isUpper=(inC===1||inC===3);
-    let z;const row=Math.ceil(comp/2);
-    z=6.5-row*2.1+(comp%2===0?0.5:-0.5);
-    return {x:side*1.25,y:isUpper?RIGHTY(4.4):1.9,z};
-  }else{ // 54 плацкарт
-    const idx=seatNo-1,side=idx%2===0?1:-1,isUpper=Math.floor(idx/2)%2===0;
-    const z=(idx/4-6.5)*2.1;
-    return {x:side*1.3,y:isUpper?RIGHTY(4.6):2.0,z};
-  }
+function seatLocal(seatNo){
+  const coupe=ROUTES[state.route].carType==='coupe';
+  const side=!coupe&&seatNo>36;
+  const compartment=side?8-Math.floor((seatNo-37)/2):Math.floor((seatNo-1)/4);
+  const berth=(seatNo-1)%4;
+  return {
+    x:side?-1.2:1.1,
+    y:seatNo%2===0?3.3:1.7,
+    z:(4-compartment)*1.2+(side?0:berth<2?.32:-.32)
+  };
 }
-function RIGHTY(y){return y}
 function addSeatMarker(){
-  carMeshes.forEach(c=>{if(c.userData.seatMarker){c.remove(c.userData.seatMarker);c.userData.seatMarker=null}});
+  carMeshes.forEach(c=>{if(c.userData.seatMarker){const m=c.userData.seatMarker;c.remove(m);m.geometry.dispose();m.material.dispose();c.userData.seatMarker=null}});
   if(!state.seat)return;
   const car=carMeshes.find(c=>c.userData.car===state.car);if(!car)return;
-  const s=seatLocal(state.car,state.seat);
-  const m=new THREE.Mesh(new THREE.SphereGeometry(0.8,24,24),new THREE.MeshStandardMaterial({color:C.gold,emissive:C.gold,emissiveIntensity:1.3}));
+  const s=seatLocal(state.seat);
+  const m=new THREE.Mesh(new THREE.SphereGeometry(0.34,16,12),new THREE.MeshBasicMaterial({color:C.gold,depthTest:false,depthWrite:false}));
   m.position.set(s.x,Math.max(s.y,0.6),s.z);
-  car.add(m);car.userData.seatMarker=m;
+  m.renderOrder=5;car.add(m);car.userData.seatMarker=m;
 }
 function updateCarHighlights(){
   carMeshes.forEach(c=>{
@@ -957,7 +906,7 @@ function triggerAnnounce(r,sp){
 }
 
 /* ================= КАМЕРЫ ================= */
-let driverFollow=false;
+
 /* ================= UI ================= */
 function restoreSettings(){
   const m=store.get('map');if(m&&['scheme','sat','night'].includes(m))state.mapMode=m;
@@ -1024,7 +973,7 @@ function openRideSeatMap(){
         if(sel.seat.egg&&window.BookingUI&&BookingUI.registerEgg&&BookingUI.registerEgg(sel.seat.egg)){
           announce('Пасхалка: '+sel.seat.egg.title+' — '+sel.seat.egg.text);
         }
-        updateUI();addSeatMarker();updateCarHighlights();
+        updateUI();updateCarHighlights();
         announce('Новое место №'+sel.seatNo+', вагон №'+sel.carNo+'. '+sel.seat.label+'.');
       },
       onClose:finish
@@ -1087,19 +1036,42 @@ function updateUI(){
     '<div class="stat"><span>Билет</span><b>'+priceLine+'</b></div>'+
     '<div class="stat"><span>До выхода</span><b id="etaExit">—</b></div>'+
     transferLine+teaser;
-  document.getElementById('fly').textContent=state.seat?('Вернуться к месту №'+state.seat):'Вернуться к поезду';
+  document.getElementById('fly').textContent=state.seat?('Показать место №'+state.seat):'Вернуться к поезду';
   document.getElementById('seatMapBtn').textContent=state.seat?('Схема вагона · место №'+state.seat):'Выбрать место';
 }
 function flyToSeat(){
-  if(!trainGroup)return;
-  const center=trainGroup.position.clone();
-  flight={from:camera.position.clone(),target:center.clone().add(new THREE.Vector3(0,42,60)),look:center.clone().add(new THREE.Vector3(0,0,20)),t:1};
-  driverFollow=false;
-  if(state.seat)announce('Место №'+state.seat+'. '+(state.seatInfo?state.seatInfo.label:''));
+  const car=carMeshes.find(c=>c.userData.car===state.car);
+  if(!car||!state.seat)return;
+  followSeat=true;
+  flight={from:camera.position.clone(),lookFrom:controls.target.clone(),elapsed:0};
+  announce('Вагон №'+state.car+', место №'+state.seat+'. '+(state.seatInfo?state.seatInfo.label:''));
+}
+
+function updateSeatCamera(dt){
+  if(!followSeat)return;
+  const car=carMeshes.find(c=>c.userData.car===state.car);
+  if(!car||!car.userData.seatMarker)return;
+  car.updateWorldMatrix(true,false);
+  const marker=car.userData.seatMarker.position;
+  const side=Math.sign(marker.x)||1;
+  const target=car.localToWorld(new THREE.Vector3(side*13,12,marker.z+8));
+  const look=car.localToWorld(marker.clone());
+  if(flight){
+    flight.elapsed+=dt;
+    const progress=Math.min(1,flight.elapsed/.85);
+    const ease=1-Math.pow(1-progress,3);
+    camera.position.lerpVectors(flight.from,target,ease);
+    controls.target.lerpVectors(flight.lookFrom,look,ease);
+    if(progress===1)flight=null;
+  }else{
+    camera.position.copy(target);
+    controls.target.copy(look);
+  }
 }
 
 /* приближение/отдаление к центру и сброс камеры */
 function zoomCam(f){
+  followSeat=false;flight=null;
   const dir=new THREE.Vector3().subVectors(camera.position,controls.target);
   if(dir.length()<8&&f<1)return;
   dir.multiplyScalar(f);
@@ -1107,7 +1079,7 @@ function zoomCam(f){
   controls.update();
 }
 function resetCam(){
-  driverFollow=false;
+  followSeat=false;flight=null;
   if(trainGroup){
     /* поезд чуть выше центра экрана: нижняя шторка с билетом не должна его прятать */
     camera.position.copy(trainGroup.position).add(new THREE.Vector3(0,56,21));
@@ -1126,35 +1098,29 @@ function animate(){
   if(trainGroup&&track&&r){
     if(!anim.paused){sim.t+=dt*anim.speed/60;if(sim.t>r.durMin+(r.delay||0)+5){sim.t=0;announced.clear()}}
     const sp=schedPos(r,sim.t-(r.delay||0));anim.d=sp.d;
-    const pt=track.pointAt(Math.min(anim.d,track.length-0.05));
-    const sc=pt.pos;
-    const a=Math.atan2(pt.dir[0],pt.dir[1]);
-    trainGroup.position.set(sc[0],0,sc[1]);
-    // плавный поворот без «перескока» угла через -PI/PI
-    let da=a-trainGroup.rotation.y;while(da>Math.PI)da-=Math.PI*2;while(da<-Math.PI)da+=Math.PI*2;
-    trainGroup.rotation.y+=da*Math.min(1,dt*4);
-    // лёгкий наклон в поворотах: чем быстрее меняется курс, тем больше крен
-    const kren=THREE.MathUtils.clamp(da/dt*-0.12,-0.18,0.18);
-    trainGroup.rotation.z+=(kren-trainGroup.rotation.z)*Math.min(1,dt*4);
-    // масштаб модели по дистанции: издалека поезд остаётся заметным, вблизи — реального размера
-    if(trainGroup.children.length){
-      const camH=camera.position.distanceTo(controls.target);
-      const visScale=Math.max(1,Math.min(60,0.055*1.85*camH/22));
-      trainGroup.children.forEach(ch=>ch.scale.setScalar(MODEL_SCALE*visScale));
-    }
+    const head=track.pointAt(anim.d).pos;
+    trainGroup.position.set(head[0],0,head[1]);
+    const spacing=CAR_LEN+CAR_GAP;
+    // Extend the first straight section so the full train fits at departure.
+    const first=track.pointAt(0).pos, next=track.pointAt(Math.min(1,track.length)).pos;
+    const tangent=new THREE.Vector2(next[0]-first[0],next[1]-first[1]).normalize();
+    const at=d=>d>=0?track.pointAt(d).pos:[first[0]+tangent.x*d,first[1]+tangent.y*d];
+    carMeshes.forEach((car,i)=>{
+      const d=anim.d-i*spacing;
+      const center=at(d), front=at(d+CAR_LEN/2), rear=at(d-CAR_LEN/2);
+      car.position.set(center[0]-head[0],0,center[1]-head[1]);
+      car.rotation.y=Math.atan2(front[0]-rear[0],front[1]-rear[1]);
+    });
     state.pos=anim.d/track.length;
     document.getElementById('progressfill').style.width=Math.min(100,Math.max(0,(sim.t-(r.delay||0))/r.durMin*100))+'%';
     updateStatus(r,sp);
     if(state.voice)triggerAnnounce(r,sp);
   }
+  updateSeatCamera(dt);
+  controls.minPolarAngle=followSeat?0.25:0.35;
+  controls.maxPolarAngle=followSeat?1.35:0.35;
+  controls.minDistance=followSeat?8:25;
   controls.update();
-  if(flight){
-    flight.t=Math.max(0,flight.t-0.025);
-    const k=1-Math.pow(1-flight.t,3);
-    camera.position.lerpVectors(flight.from,flight.target,k);
-    controls.target.lerp(flight.look,k);
-    if(flight.t<=0)flight=null;
-  }
   carMeshes.forEach(c=>{if(c.userData.frame&&c.userData.frame.material.opacity>0)c.userData.frame.position.y=CAR_H/2+Math.sin(Date.now()/400)*0.3;});
   weatherTick(dt);lmTick(dt);drawMini(dt);confettiTick(dt);tileTimer+=dt;if(tileTimer>1.5){tileTimer=0;updateTiles()}
   renderer.render(scene,camera);
