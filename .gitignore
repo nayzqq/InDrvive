@@ -1,5 +1,6 @@
 # ключи API — не коммитить
 YANDEX_TILES_KEY.key
+YANDEX_RASP_KEY.key
 MAPTILER_KEY.key
 
 # кэш и генерируемые данные

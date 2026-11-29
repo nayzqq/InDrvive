@@ -36,8 +36,8 @@ def get_key(env_name):
     f = os.path.join(ROOT, env_name + '.key')
     if os.path.exists(f):
         try:
-            with open(f, encoding='utf-8') as fh: k = fh.read().strip()
-        except OSError: k = ''
+            with open(f, encoding='utf-8-sig') as fh: k = fh.read().strip()
+        except (OSError, UnicodeError): k = ''
     return k
 
 ap = argparse.ArgumentParser()
@@ -106,6 +106,14 @@ class H(SimpleHTTPRequestHandler):
     def __init__(s, *a, **k): super().__init__(*a, directory=ROOT, **k)
     def log_message(s, f, *a):
         if '/tile/' not in s.path: super().log_message(f, *a)
+    def send_head(s):
+        path = s.translate_path(s.path)
+        for candidate in (path, os.path.realpath(path)):
+            name = os.path.basename(candidate).split(':', 1)[0].rstrip(' .')
+            if name.casefold().endswith('.key'):
+                s.send_error(404)
+                return None
+        return super().send_head()
     def send_bytes(s, data, ct):
         s.send_response(200); s.send_header('Content-Type', ct); s.send_header('Content-Length', str(len(data)))
         if s.path.startswith('/tile/'):
@@ -116,7 +124,7 @@ class H(SimpleHTTPRequestHandler):
         start = params.get('from', [''])[0]
         end = params.get('to', [''])[0]
         when = params.get('date', [''])[0]
-        key = os.environ.get('YANDEX_RASP_KEY', '').strip()
+        key = get_key('YANDEX_RASP_KEY')
         if start not in SCHEDULE_CITIES or end not in SCHEDULE_CITIES or start == end:
             result = {'status': 'unsupported'}
         elif not key:
