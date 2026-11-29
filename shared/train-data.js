@@ -648,6 +648,30 @@ function geometryFor(corridorId) {
   return g;
 }
 
+function buildScheduledRide(run, fromCity, toCity, date) {
+  var hit = corridorFor(fromCity, toCity);
+  if (!ROUTES_GEO || !hit || !Number.isFinite(run.duration) || run.duration <= 0) return null;
+  var geometry = geometryFor(hit.id);
+  var path = geometry.path.slice(geometry.si[Math.min(hit.a, hit.b)], geometry.si[Math.max(hit.a, hit.b)] + 1);
+  if (hit.a > hit.b) path.reverse();
+  return {
+    id: run.number,
+    name: 'Рейс по расписанию',
+    from: CITIES[fromCity].name,
+    to: CITIES[toCity].name,
+    dep: run.departure,
+    durMin: run.duration,
+    stations: [run.departureStation, run.arrivalStation],
+    t: [0, run.duration],
+    dwell: [0, 0],
+    si: [0, path.length - 1],
+    path: path,
+    cars: 3,
+    dateLabel: fmtDateShort(date),
+    scheduled: true
+  };
+}
+
 function buildRideRoute(train, cls) {
   cls = cls || train.classes[0];
   var c = CORRIDORS[train.legs[0].corridorId];
@@ -675,13 +699,13 @@ function buildRideRoute(train, cls) {
     } else {
       var wait = Math.max(0, Math.round(leg.depAbs - train.legs[li - 1].arrAbs));
       dwell[dwell.length - 1] = wait;
-      var baseIdx = path.length - 1;
       var skip = 0;
       if (slice.length && path.length &&
           Math.abs(path[path.length - 1][0] - slice[0][0]) < 1e-6 &&
           Math.abs(path[path.length - 1][1] - slice[0][1]) < 1e-6) skip = 1;
+      var offset = path.length - skip;
       for (var p = skip; p < slice.length; p++) path.push([slice[p][0], slice[p][1]]);
-      for (var q = skip; q < localSi.length; q++) si.push(baseIdx + localSi[q]);
+      for (var q = 1; q < localSi.length; q++) si.push(offset + localSi[q]);
       var prevT = times[times.length - 1];
       for (var s2 = 1; s2 < legStops.length; s2++) {
         stations.push(legStops[s2].name);
@@ -740,6 +764,7 @@ var TrainData = {
   },
   getCars: getCars,
   buildRideRoute: buildRideRoute,
+  buildScheduledRide: buildScheduledRide,
   fmtDateShort: fmtDateShort,
   fmtDateFull: fmtDateFull,
   fmtDateMonth: fmtDateMonth,

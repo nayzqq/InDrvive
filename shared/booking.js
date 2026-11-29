@@ -305,21 +305,42 @@ async function loadLiveSchedule(dir, date, token) {
     if (!response.ok) throw new Error('Расписание недоступно');
     var result = await response.json();
     if (token !== loadToken || activeDate() !== date) return;
-    if (result.status === 'unsupported' || result.status === 'unconfigured') return;
-    var cards = (result.trains || []).map(function (run) {
+    if (result.status === 'unsupported') return;
+    if (result.status === 'unconfigured') {
+      showLiveSchedule(box, '<p>Для живого расписания требуется подключение к Яндекс Расписаниям.</p>');
+      return;
+    }
+    var rides = [];
+    var cards = (result.trains || []).map(function (run, index) {
       var nextDay = run.arrivalDays > 0 ? ' +' + run.arrivalDays + ' дн' : '';
+      rides[index] = typeof deps.onStartScheduledRide === 'function' &&
+        T.buildScheduledRide(run, dir.from, dir.to, date);
+      var button = rides[index] ? '<button type="button" data-scheduled-ride="' + index + '">Посмотреть в 3D</button>' : '';
       return '<li><strong>' + esc(run.number) + ' · ' + esc(run.departure) + ' → ' +
         esc(run.arrival) + nextDay + '</strong><span>' + esc(run.departureStation) + ' → ' +
-        esc(run.arrivalStation) + ' · ' + T.fmtDuration(run.duration) + '</span></li>';
+        esc(run.arrivalStation) + ' · ' + T.fmtDuration(run.duration) + '</span>' + button + '</li>';
     }).join('');
     var content = result.status !== 'ok' ? '<p>Не удалось загрузить расписание. Попробуйте позже.</p>' :
       cards ? '<ul>' + cards + '</ul>' : '<p>На эту дату прямых поездов нет.</p>';
-    box.innerHTML = '<h2>Расписание поездов</h2>' + content +
-      '<a href="https://rasp.yandex.ru/" target="_blank" rel="noopener">Источник: Яндекс Расписания</a>';
-    box.hidden = false;
+    if (rides.some(Boolean)) content += '<p>В 3D используется схема железнодорожного коридора.</p>';
+    showLiveSchedule(box, content);
+    box.querySelectorAll('[data-scheduled-ride]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        hide();
+        deps.onStartScheduledRide(rides[Number(button.dataset.scheduledRide)]);
+      });
+    });
   } catch (error) {
-    // The standalone simulator can run without a scheduling server.
+    if (token === loadToken && activeDate() === date && location.protocol !== 'file:') {
+      showLiveSchedule(box, '<p>Не удалось загрузить расписание. Попробуйте позже.</p>');
+    }
   }
+}
+
+function showLiveSchedule(box, content) {
+  box.innerHTML = '<h2>Расписание поездов</h2>' + content +
+    '<a href="https://rasp.yandex.ru/" target="_blank" rel="noopener">Яндекс Расписания</a>';
+  box.hidden = false;
 }
 function renderResultsHead() {
   var dir = activeDirection();

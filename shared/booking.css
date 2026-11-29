@@ -253,3 +253,7 @@
 .bk-live li{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid var(--bk-line)}
 .bk-live li span,.bk-live a{color:var(--bk-muted);font-size:13px}
 .bk-foot summary{cursor:pointer}
+
+.bk-live p{margin:0 0 8px;color:var(--bk-muted);font-size:13px}
+.bk-live button{justify-self:start;padding:6px 10px;border:1px solid var(--bk-line);border-radius:8px;color:var(--bk-ink);font-size:13px;font-weight:600}
+.bk-live button:hover{background:var(--bk-soft)}
