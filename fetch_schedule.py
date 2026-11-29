@@ -47,7 +47,10 @@ def build(stops, names):
 def segments(key, a, b, date):
     out, off = [], 0
     while True:
-        d = get('search/', key, **{'from': a, 'to': b, 'date': date, 'transport_types': 'train', 'limit': 100, 'offset': off})
+        params = {'from': a, 'to': b, 'date': date, 'transport_types': 'train'}
+        if off:
+            params['offset'] = off
+        d = get('search/', key, **params)
         seg = d['segments']
         if not isinstance(seg, list):
             raise ValueError('Некорректный список рейсов')

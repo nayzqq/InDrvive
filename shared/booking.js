@@ -316,7 +316,7 @@ async function loadLiveSchedule(dir, date, token) {
       if (code === 401 || code === 403) {
         message = 'Яндекс Расписания отклонили запрос. Проверьте, что ключ активен и выдан для API Расписаний.';
       } else if (code === 400) {
-        message = 'Яндекс Расписания не приняли параметры поиска. Попробуйте другое направление или дату.';
+        message = 'Яндекс Расписания отклонили запрос.';
       } else if (code === 429) {
         message = 'Яндекс Расписания ограничили частоту запросов. Попробуйте позже.';
       } else if (result.reason === 'network') {
@@ -325,7 +325,9 @@ async function loadLiveSchedule(dir, date, token) {
         message = 'Яндекс Расписания вернули ответ без списка рейсов.';
       }
       var httpStatus = Number.isInteger(code) ? ' (HTTP ' + code + ')' : '';
-      showLiveSchedule(box, '<p>' + esc(message + httpStatus) + '</p>');
+      var detail = typeof result.detail === 'string' && result.detail ?
+        '<p>' + esc(result.detail) + '</p>' : '';
+      showLiveSchedule(box, '<p>' + esc(message + httpStatus) + '</p>' + detail);
       return;
     }
     var rides = [];

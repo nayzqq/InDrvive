@@ -8,7 +8,7 @@
   python server.py --provider esri-topo
 Ключи читаются из окружения и в браузер не попадают. Кэш на диске включён для всех провайдеров,
 кроме maptiler (его условия не позволяют кэшировать тайлы)."""
-import argparse, os, json, sys, urllib.request
+import argparse, os, json, re, sys, urllib.request
 from datetime import date, datetime
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
@@ -65,6 +65,20 @@ SCHEDULE_CITIES = dict(zip(('msk', 'spb', 'kzn', 'mur'), (
     LIST['moscow-spb'][0], LIST['moscow-spb'][1], LIST['moscow-kazan'][1], LIST['spb-murmansk'][1],
 )))
 
+def schedule_error_details(error, key):
+    try:
+        payload = json.loads(error.read(8192))
+    except (OSError, ValueError):
+        return ''
+    info = payload.get('error') if isinstance(payload, dict) else None
+    if not isinstance(info, dict):
+        return ''
+    parts = [info.get('error_code'), info.get('text') or info.get('message')]
+    detail = ' · '.join(part for part in parts if isinstance(part, str))
+    detail = re.sub(re.escape(key), '[скрыто]', detail, flags=re.IGNORECASE)
+    detail = re.sub(r'https?://\S+', '[адрес скрыт]', detail, flags=re.IGNORECASE)
+    return ' '.join(detail.split())[:300]
+
 def schedule_rows(items):
     rows = []
     for item in items:
@@ -119,9 +133,11 @@ class H(SimpleHTTPRequestHandler):
                 items = segments(key, SCHEDULE_CITIES[start], SCHEDULE_CITIES[end], when)
                 result = {'status': 'ok', 'trains': schedule_rows(items)}
             except HTTPError as error:
-                # Do not print the upstream exception or body: they may contain the key.
-                error.close()
+                with error:
+                    detail = schedule_error_details(error, key) if error.code == 400 else ''
                 result = {'status': 'unavailable', 'reason': 'http', 'httpStatus': error.code}
+                if detail:
+                    result['detail'] = detail
             except OSError:
                 result = {'status': 'unavailable', 'reason': 'network'}
             except (ValueError, TypeError, KeyError):
