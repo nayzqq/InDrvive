@@ -10,6 +10,7 @@
 кроме maptiler (его условия не позволяют кэшировать тайлы)."""
 import argparse, os, json, sys, urllib.request
 from datetime import date, datetime
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 
 from fetch_schedule import LIST, segments
@@ -117,9 +118,14 @@ class H(SimpleHTTPRequestHandler):
             try:
                 items = segments(key, SCHEDULE_CITIES[start], SCHEDULE_CITIES[end], when)
                 result = {'status': 'ok', 'trains': schedule_rows(items)}
-            except (OSError, ValueError, TypeError, KeyError):
-                # Upstream errors can include the URL with the API key.
-                result = {'status': 'unavailable'}
+            except HTTPError as error:
+                # Do not print the upstream exception or body: they may contain the key.
+                error.close()
+                result = {'status': 'unavailable', 'reason': 'http', 'httpStatus': error.code}
+            except OSError:
+                result = {'status': 'unavailable', 'reason': 'network'}
+            except (ValueError, TypeError, KeyError):
+                result = {'status': 'unavailable', 'reason': 'response'}
         s.send_bytes(json.dumps(result).encode(), 'application/json')
 
     def do_GET(s):

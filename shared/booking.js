@@ -302,12 +302,30 @@ async function loadLiveSchedule(dir, date, token) {
   try {
     var query = new URLSearchParams({ from: dir.from, to: dir.to, date: date });
     var response = await fetch('/api/schedule?' + query);
-    if (!response.ok) throw new Error('Расписание недоступно');
+    if (!response.ok) throw new Error('Сервер расписания недоступен');
     var result = await response.json();
     if (token !== loadToken || activeDate() !== date) return;
     if (result.status === 'unsupported') return;
     if (result.status === 'unconfigured') {
       showLiveSchedule(box, '<p>Для живого расписания требуется подключение к Яндекс Расписаниям.</p>');
+      return;
+    }
+    if (result.status !== 'ok') {
+      var message = 'Яндекс Расписания временно недоступны.';
+      var code = result.httpStatus;
+      if (code === 401 || code === 403) {
+        message = 'Яндекс Расписания отклонили запрос. Проверьте, что ключ активен и выдан для API Расписаний.';
+      } else if (code === 400) {
+        message = 'Яндекс Расписания не приняли параметры поиска. Попробуйте другое направление или дату.';
+      } else if (code === 429) {
+        message = 'Яндекс Расписания ограничили частоту запросов. Попробуйте позже.';
+      } else if (result.reason === 'network') {
+        message = 'Сервер не смог соединиться с Яндекс Расписаниями. Проверьте доступ к api.rasp.yandex.net.';
+      } else if (result.reason === 'response') {
+        message = 'Яндекс Расписания вернули ответ без списка рейсов.';
+      }
+      var httpStatus = Number.isInteger(code) ? ' (HTTP ' + code + ')' : '';
+      showLiveSchedule(box, '<p>' + esc(message + httpStatus) + '</p>');
       return;
     }
     var rides = [];
@@ -320,8 +338,7 @@ async function loadLiveSchedule(dir, date, token) {
         esc(run.arrival) + nextDay + '</strong><span>' + esc(run.departureStation) + ' → ' +
         esc(run.arrivalStation) + ' · ' + T.fmtDuration(run.duration) + '</span>' + button + '</li>';
     }).join('');
-    var content = result.status !== 'ok' ? '<p>Не удалось загрузить расписание. Попробуйте позже.</p>' :
-      cards ? '<ul>' + cards + '</ul>' : '<p>На эту дату прямых поездов нет.</p>';
+    var content = cards ? '<ul>' + cards + '</ul>' : '<p>На эту дату прямых поездов нет.</p>';
     if (rides.some(Boolean)) content += '<p>В 3D используется схема железнодорожного коридора.</p>';
     showLiveSchedule(box, content);
     box.querySelectorAll('[data-scheduled-ride]').forEach(function (button) {
@@ -332,7 +349,7 @@ async function loadLiveSchedule(dir, date, token) {
     });
   } catch (error) {
     if (token === loadToken && activeDate() === date && location.protocol !== 'file:') {
-      showLiveSchedule(box, '<p>Не удалось загрузить расписание. Попробуйте позже.</p>');
+      showLiveSchedule(box, '<p>Не удалось получить расписание от сервера проекта. Проверьте, что запущена последняя версия server.py.</p>');
     }
   }
 }

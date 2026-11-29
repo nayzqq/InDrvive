@@ -48,7 +48,9 @@ def segments(key, a, b, date):
     out, off = [], 0
     while True:
         d = get('search/', key, **{'from': a, 'to': b, 'date': date, 'transport_types': 'train', 'limit': 100, 'offset': off})
-        seg = d.get('segments', [])
+        seg = d['segments']
+        if not isinstance(seg, list):
+            raise ValueError('Некорректный список рейсов')
         if not seg: return out                     # защита от пустой страницы
         out += seg; off += len(seg)
         if off >= d.get('pagination', {}).get('total', 0): return out
